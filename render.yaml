@@ -1,0 +1,30 @@
+# Blueprint Render. Nilai "sync: false" diisi di dashboard Render, bukan di Git.
+services:
+  - type: web
+    name: hybrid-rag-quran
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: commit
+    healthCheckPath: /health
+    domains:
+      - hybrid-rag-quran.nasution.online
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://hybrid-rag-quran.nasution.online
+      - key: EMBEDDING_MODEL
+        value: text-embedding-ada-002
+      - key: NEO4J_LOKAL_URI
+        sync: false
+      - key: NEO4J_LOKAL_USER
+        sync: false
+      - key: NEO4J_LOKAL_PASSWORD
+        sync: false
+      - key: NEO4J_DATABASE
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: PINECONE_API_KEY
+        sync: false
+      - key: INDEX_NAME1
+        sync: false

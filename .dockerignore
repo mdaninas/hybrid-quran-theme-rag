@@ -1,0 +1,16 @@
+# Hanya berkas yang dibutuhkan image; rahasia lokal tidak pernah ikut.
+*
+!quranrag/requirements.lock
+!quranrag/*.py
+!quranrag/module/**
+!quranrag/process/tematik_.json
+!quranrag/process/READY/NODE_AYAT.json
+!quranragfrontend/package.json
+!quranragfrontend/package-lock.json
+!quranragfrontend/index.html
+!quranragfrontend/vite.config.js
+!quranragfrontend/src/**
+!quranragfrontend/public/**
+**/.env
+**/.env.*
+**/__pycache__

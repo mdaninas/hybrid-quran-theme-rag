@@ -12,11 +12,12 @@ from uuid import uuid4
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.websockets import WebSocketDisconnect
 
 from config import (ALLOWED_ORIGINS, MAX_CONCURRENT_REQUESTS, MAX_FRAME_BYTES,
                     MAX_QUESTION_LENGTH, REQUEST_TIMEOUT, REQUESTS_PER_MINUTE,
-                    missing_settings)
+                    STATIC_DIR, missing_settings)
 
 logger = logging.getLogger(__name__)
 PUBLIC_FIELDS = {"thought", "sources", "graphs", "jawaban_final", "citation_status"}
@@ -65,6 +66,22 @@ def health():
          "services_checked": False}, status_code=503 if missing else 200,
         headers={"Cache-Control": "no-store"},
     )
+
+
+class Frontend(StaticFiles):
+    """Built frontend: hashed assets are cached, the page itself is always revalidated."""
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "websocket":
+            await WebSocket(scope, receive, send).close(code=1008)
+            return
+        await super().__call__(scope, receive, send)
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        hashed = scope["path"].startswith("/assets/")
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if hashed else "no-cache")
+        return response
 
 
 def get_pipeline():
@@ -188,3 +205,8 @@ async def ws_ask(ws: WebSocket):
         if running:
             running.cancel()
             await asyncio.gather(running, return_exceptions=True)
+
+
+# Mounted last so /health and /ws/ask keep priority.
+if STATIC_DIR:
+    api.mount("/", Frontend(directory=STATIC_DIR, html=True), name="frontend")

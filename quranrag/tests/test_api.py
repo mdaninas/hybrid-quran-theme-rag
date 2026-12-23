@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
+from fastapi import FastAPI
 import websocketapi as api
 
 HEADERS = {"origin": "http://localhost:5173"}
@@ -30,6 +31,22 @@ def test_origin_rejected(client, origin):
 
 def test_credentials_endpoint_removed(client):
     assert client.get("/graph-config", headers=HEADERS).status_code == 404
+
+
+def test_frontend_is_served_without_catching_unknown_paths_or_sockets(tmp_path):
+    (tmp_path / "index.html").write_text("beranda", encoding="utf-8")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "app-abc.js").write_text("1", encoding="utf-8")
+    site = FastAPI()
+    site.mount("/", api.Frontend(directory=tmp_path, html=True))
+    with TestClient(site) as client:
+        home = client.get("/")
+        assert home.text == "beranda" and home.headers["cache-control"] == "no-cache"
+        assert "immutable" in client.get("/assets/app-abc.js").headers["cache-control"]
+        assert client.get("/.env").status_code == 404
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect("/lain"):
+                pass
 
 
 def test_health_reports_configuration_without_claiming_connectivity(client, monkeypatch):

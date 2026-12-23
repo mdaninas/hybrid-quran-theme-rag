@@ -81,6 +81,26 @@ Mode terminal:
 variabel yang belum diisi. Endpoint ini **tidak menguji konektivitas layanan eksternal**.
 Backend dapat dijalankan tanpa API key untuk memeriksa antarmuka dan penanganan kegagalan.
 
+## Menjalankan online
+
+`Dockerfile` membuat satu image berisi frontend dan backend. Uji di komputer sendiri:
+
+```powershell
+docker build -t quranrag .
+docker run --rm -p 8000:8000 --env-file quranrag/.env -e ALLOWED_ORIGINS=http://localhost:8000 quranrag
+```
+
+Di server, isi variabel wajib dari `quranrag/env.example` lewat pengaturan layanan, bukan
+lewat Git, lalu isi `ALLOWED_ORIGINS` dengan alamat situs lengkap, termasuk `https://`.
+Port mengikuti variabel `PORT` (default 8000); alamat pemeriksaan kesehatan adalah `/health`.
+
+Untuk dua layanan terpisah, jalankan image ini sebagai backend dan build frontend dengan
+`VITE_WS_URL=wss://alamat-backend/ws/ask`. `ALLOWED_ORIGINS` tetap berisi alamat frontend.
+
+Di belakang proxy, batas per IP dihitung bersama untuk pengunjung yang datang lewat proxy
+yang sama. Untuk memisahkannya, isi `FORWARDED_ALLOW_IPS` hanya dengan IP proxy tepercaya.
+**Situs ini tidak memiliki login**, jadi setiap pengunjung memakai saldo OpenAI pemilik.
+
 ## Batas dan penanganan kegagalan
 
 | Batas default | Nilai |

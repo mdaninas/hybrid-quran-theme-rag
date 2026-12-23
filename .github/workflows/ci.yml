@@ -35,3 +35,17 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=moderate
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t quranrag .
+      - name: Jalankan image dengan batas memori paket gratis
+        run: |
+          docker run -d --name app --memory 512m -e PORT=10000 -p 10000:10000 quranrag
+          for i in $(seq 30); do curl -s -o /dev/null localhost:10000/ && break; sleep 1; done
+          curl -fsS localhost:10000/ | grep -q 'id="root"' || { docker logs app; exit 1; }
+          # Tanpa rahasia, /health memang harus menjawab 503 not_configured.
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:10000/health)" = 503
+          docker exec app python -c "import sys; sys.path.insert(0, 'quranrag'); import multi_agent; from module.catalog import source_catalog; assert source_catalog()"
+          ! docker exec app sh -c 'find /app -name ".env*" | grep .'

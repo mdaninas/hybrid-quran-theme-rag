@@ -22,6 +22,8 @@ ALLOWED_ORIGINS = tuple(value.strip().rstrip("/") for value in (
     os.getenv("ALLOWED_ORIGINS") or os.getenv("GRAPH_CONFIG_ORIGINS")
     or "http://localhost:5173,http://127.0.0.1:5173"
 ).split(",") if value.strip())
+# Optional: built frontend to serve from the backend, so one service is enough.
+STATIC_DIR = os.getenv("STATIC_DIR", "").strip()
 MAX_QUESTION_LENGTH = 2000
 MAX_FRAME_BYTES = 16384
 REQUEST_TIMEOUT = integer_setting("REQUEST_TIMEOUT_SECONDS", 120, 1, 120)

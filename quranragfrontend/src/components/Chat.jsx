@@ -96,6 +96,16 @@ export default function Chat({ conversation, firstQuestion = "", onBusyChange, o
     if (reason) setError(reason);
   }, []);
 
+  const submit = useCallback((socket, active) => {
+    socket.send(JSON.stringify({ type: "ask", request_id: active.id, pertanyaan: active.text }));
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      if (activeRef.current !== active) return;
+      finish("Respons terlalu lama. Silakan coba lagi.");
+      wsRef.current?.close();
+    }, 150000);
+  }, [finish]);
+
   useEffect(() => {
     const saved = messages.slice(-MAX_SAVED_MESSAGES);
     setStorageError(!(onMessagesChange ? onMessagesChange(conversationId, saved) : writeStorage(SESSION_KEY, saved)));
@@ -125,6 +135,11 @@ export default function Chat({ conversation, firstQuestion = "", onBusyChange, o
         if (stopped || wsRef.current !== socket) return;
         attempts = 0;
         setStatus("connected");
+        const active = activeRef.current;
+        if (!active) return;
+        active.resent = true;
+        try { submit(socket, active); setThought(""); }
+        catch { finish("Pertanyaan gagal dikirim. Silakan coba lagi."); }
       };
       socket.onmessage = (event) => {
         if (stopped || wsRef.current !== socket || !activeRef.current) return;
@@ -159,7 +174,14 @@ export default function Chat({ conversation, firstQuestion = "", onBusyChange, o
       socket.onclose = () => {
         if (stopped || wsRef.current !== socket) return;
         setStatus("disconnected");
-        if (activeRef.current) finish("Koneksi terputus saat memproses. Coba kirim ulang pertanyaan.");
+        const active = activeRef.current;
+        if (active?.resent) finish("Koneksi terputus saat memproses. Coba kirim ulang pertanyaan.");
+        else if (active) {
+          // A server restart or update drops the connection; the next onopen resends once.
+          evidenceRef.current = emptyEvidence();
+          setActiveStep("STEP1");
+          setThought("Koneksi terputus. Menyambung ulang dan mengirim lagi pertanyaanmu.");
+        }
         reconnectTimer = window.setTimeout(connect, Math.min(1000 * 2 ** attempts++, 15000));
       };
     };
@@ -172,7 +194,7 @@ export default function Chat({ conversation, firstQuestion = "", onBusyChange, o
       wsRef.current = null;
       if (socket) { socket.onclose = null; socket.onmessage = null; socket.onopen = null; socket.close(); }
     };
-  }, [finish]);
+  }, [finish, submit]);
 
   useEffect(() => { onBusyChange?.(processing); }, [processing, onBusyChange]);
   // Keep the question at the top of the view, so its answer is read from the start.
@@ -189,23 +211,18 @@ export default function Chat({ conversation, firstQuestion = "", onBusyChange, o
     if (text.length > MAX_QUESTION_LENGTH) { setError(`Pertanyaan maksimal ${MAX_QUESTION_LENGTH} karakter.`); return; }
     const socket = wsRef.current;
     if (socket?.readyState !== WebSocket.OPEN) { setError("Koneksi belum siap. Pertanyaan tetap tersimpan di kolom input."); setInput(text); return; }
-    const id = crypto.randomUUID();
-    activeRef.current = { id };
+    const active = { id: crypto.randomUUID(), text, resent: false };
+    activeRef.current = active;
     evidenceRef.current = emptyEvidence();
     followScroll.current = true;
     setError(""); setProcessing(true); setActiveStep("STEP1"); setThought("");
     // Keep the question available for retry if the connection fails.
-    try { socket.send(JSON.stringify({ type: "ask", request_id: id, pertanyaan: text })); }
+    try { submit(socket, active); }
     catch { finish("Pertanyaan gagal dikirim. Silakan coba lagi."); return; }
     setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text, evidence: emptyEvidence() }].slice(-MAX_SAVED_MESSAGES));
     setInput("");
     callbacks.current.onUpdateEvidence(emptyEvidence());
     saveEvidence(emptyEvidence());
-    timerRef.current = window.setTimeout(() => {
-      if (!activeRef.current) return;
-      finish("Respons terlalu lama. Silakan coba lagi.");
-      socket.close();
-    }, 150000);
   };
   const stop = () => {
     const active = activeRef.current;

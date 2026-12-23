@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -116,6 +117,27 @@ def test_running_request_can_be_cancelled_and_next_request_processed(client, mon
         assert socket.receive_json()["type"] == "cancelled"
         ask(socket, "test-3")
         assert socket.receive_json()["request_id"] == "test-3"
+
+
+def test_slow_first_load_does_not_block_other_requests(client, monkeypatch):
+    loading, release, loaded = threading.Event(), threading.Event(), threading.Event()
+
+    async def stream(*args, **kwargs):
+        yield {"STEP1": {"thought": "Started"}}
+
+    def slow_load():
+        loading.set()
+        release.wait(2)
+        loaded.set()
+        return SimpleNamespace(astream=stream)
+    monkeypatch.setattr(api, "get_pipeline", slow_load)
+    with client.websocket_connect("/ws/ask", headers=HEADERS) as socket:
+        ask(socket)
+        assert loading.wait(5)
+        assert client.get("/health").status_code == 200
+        assert not loaded.is_set()
+        release.set()
+        assert socket.receive_json()["agent"] == "STEP1"
 
 
 def test_timeout_ends_request(client, monkeypatch):

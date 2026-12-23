@@ -43,12 +43,50 @@ function complete(socket, id, ref = "2:153") {
 beforeEach(() => { FakeSocket.instances = []; vi.stubGlobal("WebSocket", FakeSocket); });
 
 describe("question lifecycle", () => {
-  it("re-enables input after disconnect and allows retry on reconnect", () => {
+  it("resends the question by itself once after a disconnect", () => {
+    vi.useFakeTimers();
+    const { socket } = setup();
+    const id = ask(socket);
+    act(() => socket.close());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText(/Menyambung ulang/)).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1000));
+    // The server may still be starting: a failed reconnect must not use up the resend.
+    act(() => FakeSocket.instances.at(-1).close());
+    act(() => vi.advanceTimersByTime(2000));
+    const next = FakeSocket.instances.at(-1);
+    act(() => next.open());
+    expect(next.send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(next.send.mock.lastCall[0])).toEqual({ type: "ask", request_id: id, pertanyaan: "Sabar" });
+    complete(next, id);
+    expect(screen.getByRole("button", { name: "Salin jawaban" })).toBeTruthy();
+    expect(screen.getAllByText("Sabar")).toHaveLength(1);
+    vi.useRealTimers();
+  });
+
+  it("does not resend a stopped question", () => {
+    vi.useFakeTimers();
+    const { socket } = setup();
+    ask(socket);
+    act(() => socket.close());
+    fireEvent.click(screen.getByRole("button", { name: "Hentikan" }));
+    act(() => vi.advanceTimersByTime(1000));
+    const next = FakeSocket.instances.at(-1);
+    act(() => next.open());
+    expect(next.send).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("re-enables input after a second disconnect and allows retry on reconnect", () => {
     vi.useFakeTimers();
     const { socket } = setup();
     ask(socket);
     expect(screen.getByRole("textbox").disabled).toBe(true);
     act(() => socket.close());
+    act(() => vi.advanceTimersByTime(1000));
+    const second = FakeSocket.instances.at(-1);
+    act(() => second.open());
+    act(() => second.close());
     expect(screen.getByRole("textbox").disabled).toBe(false);
     expect(screen.getByRole("alert").textContent).toContain("Koneksi terputus");
     act(() => vi.advanceTimersByTime(1000));

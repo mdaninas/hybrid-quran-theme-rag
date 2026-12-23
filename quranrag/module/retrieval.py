@@ -97,6 +97,8 @@ def graph_from_group(group, allowed_ids):
 
 
 def validate_answer(text, sources):
+    # The model often drops the "verse:" scheme; restore it, then validate as usual.
+    text = re.sub(r"\]\((\d{1,3}:\d{1,3})\)", r"](verse:\1)", text)
     allowed = {v["id_surah_ayat"] for v in sources}
     references = set(re.findall(r"\b(\d{1,3}:\d{1,3})\b", text))
     linked = set(re.findall(r"\]\(verse:(\d{1,3}:\d{1,3})\)", text))

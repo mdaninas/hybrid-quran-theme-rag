@@ -4,6 +4,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
+# The OpenAI client treats an empty base URL as a real address, not as "use the default".
+if not os.getenv("OPENAI_BASE_URL", "").strip():
+    os.environ.pop("OPENAI_BASE_URL", None)
 if os.getenv("LANGSMITH_TRACING", "").lower() not in {"true", "1", "yes"}:
     os.environ["LANGSMITH_TRACING"] = "false"
 

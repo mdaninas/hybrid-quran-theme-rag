@@ -26,6 +26,11 @@ async def close_driver():
         _driver = None
 
 
+def graph_themes(themes):
+    """Collapse consecutive repeats: ingestion merges same-named themes and skips self-links."""
+    return [t for i, t in enumerate(themes) if i == 0 or t != themes[i - 1]]
+
+
 def build_query(themes):
     if not themes or len(themes) > 16 or any(not isinstance(t, str) or not t for t in themes):
         raise ValueError("Invalid thematic path")
@@ -49,6 +54,8 @@ async def retrieve_from_graph(themes):
     verse_ids = allowed_verse_ids(themes)
     if not verse_ids:
         return []
+    # Verse IDs come from the full source path; only graph matching uses the collapsed one.
+    themes = graph_themes(themes)
     query = Query(build_query(themes), timeout=20)
     async with get_driver().session(
         database=os.getenv("NEO4J_DATABASE") or "neo4j", default_access_mode=READ_ACCESS,

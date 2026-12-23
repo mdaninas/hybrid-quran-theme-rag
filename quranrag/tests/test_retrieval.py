@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from module.retrieval import collect_sources, graph_from_group, select_paths, validate_answer
-from module.skill.retriever_graph import build_query
+from module.skill.retriever_graph import build_query, graph_themes
 
 
 def verse(ref="2:153"):
@@ -134,3 +134,21 @@ def test_pipeline_streams_five_steps_and_preserves_sources(monkeypatch):
     assert [next(iter(chunk)) for chunk in updates] == [f"STEP{i}" for i in range(1, 6)]
     assert updates[3]["STEP4"]["sources"][0]["id_surah_ayat"] == "2:153"
     assert updates[4]["STEP5"]["citation_status"] == "validated"
+
+
+@pytest.mark.parametrize(("themes", "expected"), [
+    (["A", "B", "B"], ["A", "B"]),
+    (["A", "B", "B", "C"], ["A", "B", "C"]),
+    (["A", "B", "A"], ["A", "B", "A"]),
+    (["A"], ["A"]),
+])
+def test_graph_themes_collapses_only_consecutive_repeats(themes, expected):
+    assert graph_themes(themes) == expected
+
+
+def test_answer_link_without_verse_scheme_is_restored_but_still_checked():
+    answer, status = validate_answer("Lihat [QS. X 2:153](2:153).", [verse()])
+    assert status == "validated"
+    assert "](verse:2:153)" in answer
+    for bad in ("[QS. X 2:154](2:154)", "[QS. X 2:154](2:153)"):
+        assert validate_answer(bad, [verse()])[1] == "fallback"

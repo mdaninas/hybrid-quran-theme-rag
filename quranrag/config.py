@@ -19,8 +19,7 @@ def integer_setting(name, default, minimum, maximum):
 
 
 ALLOWED_ORIGINS = tuple(value.strip().rstrip("/") for value in (
-    os.getenv("ALLOWED_ORIGINS") or os.getenv("GRAPH_CONFIG_ORIGINS")
-    or "http://localhost:5173,http://127.0.0.1:5173"
+    os.getenv("ALLOWED_ORIGINS") or "http://localhost:5173,http://127.0.0.1:5173"
 ).split(",") if value.strip())
 # Optional: built frontend to serve from the backend, so one service is enough.
 STATIC_DIR = os.getenv("STATIC_DIR", "").strip()

@@ -2,7 +2,7 @@
 import asyncio
 import json
 import logging
-from config import MAX_CONTEXT_CHARS, MAX_CONTEXT_VERSES, RETRIEVAL_TOP_K
+from config import MAX_CONTEXT_CHARS, MAX_CONTEXT_VERSES, MAX_QUESTION_LENGTH, RETRIEVAL_TOP_K
 from langgraph.graph import END, START, StateGraph
 from module.catalog import verse_texts
 from module.lexical import search_themes, search_verses
@@ -22,10 +22,14 @@ MAX_THEME_CANDIDATES = 45
 VERSES_PER_PHRASE = 6
 
 
+def text_of(response):
+    """LLM reply text; non-text content counts as an empty reply."""
+    return response.content if isinstance(response.content, str) else ""
+
+
 async def STEP_1(state):
     response = await get_extraction_chain().ainvoke({"pertanyaan": state["pertanyaan"]})
-    rewritten = response.content if isinstance(response.content, str) else ""
-    return {"query_rewrite": rewritten.strip()[:500] or state["pertanyaan"],
+    return {"query_rewrite": text_of(response).strip()[:500] or state["pertanyaan"],
             "thought": "Mencari jalur tema yang sesuai dengan pertanyaan."}
 
 
@@ -42,8 +46,7 @@ async def STEP_2(state):
         reply = await get_selection_chain().ainvoke({
             "pertanyaan": state["pertanyaan"], "limit": RETRIEVAL_TOP_K,
             "kandidat": format_candidates(candidates, verse_texts())})
-        text = reply.content if isinstance(reply.content, str) else ""
-        paths = parse_selection(text, candidates, RETRIEVAL_TOP_K)
+        paths = parse_selection(text_of(reply), candidates, RETRIEVAL_TOP_K)
     return {"paths": paths, "thought": f"Ditemukan {len(paths)} jalur tema untuk ditelusuri."}
 
 
@@ -70,8 +73,7 @@ async def STEP_5(state):
     result = await get_reasoning_chain().ainvoke({
         "pertanyaan": state["pertanyaan"], "retrieval": json.dumps(sources, ensure_ascii=False),
     })
-    text = result.content if isinstance(result.content, str) else ""
-    answer, status = validate_answer(text, sources)
+    answer, status = validate_answer(text_of(result), sources)
     if status == "fallback":
         logger.warning("Generated answer failed source citation validation")
     return {"jawaban_final": answer, "citation_status": status, "thought": "Jawaban selesai."}
@@ -89,8 +91,8 @@ app = workflow.compile()
 
 async def main():
     question = input("Apa yang ingin Anda ketahui?\n").strip()
-    if not 1 <= len(question) <= 2000:
-        raise SystemExit("Pertanyaan harus berisi 1–2000 karakter.")
+    if not 1 <= len(question) <= MAX_QUESTION_LENGTH:
+        raise SystemExit(f"Pertanyaan harus berisi 1–{MAX_QUESTION_LENGTH} karakter.")
     try:
         result = await app.ainvoke({"pertanyaan": question})
         print(result["jawaban_final"])

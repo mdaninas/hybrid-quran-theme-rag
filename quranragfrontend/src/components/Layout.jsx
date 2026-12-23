@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { ayahEnd, toStandardArabic } from "../arabic";
 import { SESSION_GRAPH_KEY } from "../constants";
+import { scrollBehavior } from "../motion";
 import { emptyEvidence, normalizeEvidence, readStorage, saveEvidence } from "../session";
 import Chat from "./Chat";
 import GraphBoundary from "./GraphBoundary";
 import { AtlasPreviewSvg, BookOpenIcon, LogOutIcon, MessageIcon, NetworkIcon, RehalIcon, WifiIcon, WifiOffIcon } from "./Icons";
 
-const ThematicGraph = lazy(() => import("./Popoto"));
+const ThematicGraph = lazy(() => import("./ThematicGraph"));
 
 export default function Layout({ profile, onLogout }) {
   const [evidence, setEvidence] = useState(() => normalizeEvidence(readStorage(SESSION_GRAPH_KEY, emptyEvidence())));
@@ -27,7 +28,7 @@ export default function Layout({ profile, onLogout }) {
   }, []);
   useEffect(() => {
     if (selectedVerseId) document.getElementById(`source-${selectedVerseId}`)?.scrollIntoView({
-      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest",
+      behavior: scrollBehavior(), block: "nearest",
     });
   }, [selectedVerseId, evidence]);
 
@@ -46,12 +47,12 @@ export default function Layout({ profile, onLogout }) {
         <Chat onConnectionChange={setConnection} onOpenSources={openSources} onSelectVerse={selectVerse}
           onUpdateEvidence={updateEvidence} profile={profile} selectedVerseId={selectedVerseId} />
       </section>
-      <section className={`discovery-pane atlas-stage mobile-section ${mobileView === "graph" ? "mobile-active" : ""} ${showVerses ? "verses-open" : ""}`} aria-label="Peta tematik">
+      <section className={`discovery-pane mobile-section ${mobileView === "graph" ? "mobile-active" : ""} ${showVerses ? "verses-open" : ""}`} aria-label="Peta tematik">
         <div className="atlas-toolbar"><h2>Peta tematik</h2><button aria-expanded={showVerses} aria-controls="verse-panel" className="atlas-verse-toggle"
           disabled={!sources.length} onClick={() => setShowVerses((v) => !v)} type="button">Ayat{sources.length ? ` ${sources.length}` : ""}</button></div>
         <div className="discovery-body">
           {!graphs.length ? <div className="graph-empty">
-            <AtlasPreviewSvg size={200} /><h2>{showVerses ? "Belum ada ayat terkait." : "Peta muncul setelah ada pertanyaan."}</h2>
+            <AtlasPreviewSvg /><h2>{showVerses ? "Belum ada ayat terkait." : "Peta muncul setelah ada pertanyaan."}</h2>
             <p>Ajukan pertanyaan untuk melihat hubungan tema, ayat, dan surah dari sumber jawaban.</p>
           </div> : <GraphBoundary><Suspense fallback={<div className="graph-loading"><NetworkIcon size={24} /><strong>Menyiapkan peta hubungan…</strong></div>}>
             <ThematicGraph graphs={graphs} onSelectVerse={selectVerse} selectedVerseId={selectedVerseId} />

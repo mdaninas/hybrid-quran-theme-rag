@@ -151,8 +151,6 @@ async def ws_ask(ws: WebSocket):
             await error("Waktu pemrosesan habis. Silakan coba lagi.", request_id, "timeout")
         except (WebSocketDisconnect, OSError):
             return
-        except asyncio.CancelledError:
-            raise
         except Exception as exc:
             # Do not log user questions, retrieved text, credentials, or provider error bodies.
             logger.error("request=%s failed exception=%s", request_id, type(exc).__name__)

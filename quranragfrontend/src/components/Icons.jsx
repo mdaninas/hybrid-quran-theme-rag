@@ -179,15 +179,9 @@ export function MihrabArch() {
 }
 
 /** Theme, verse and surah drawn with the same shapes the graph uses. */
-export function AtlasPreviewSvg({ size = 200, className = "" }) {
+export function AtlasPreviewSvg() {
   return (
-    <svg
-      aria-hidden="true"
-      className={className ? `atlas-svg ${className}` : "atlas-svg"}
-      height={Math.round(size * 0.5)}
-      viewBox="0 0 200 100"
-      width={size}
-    >
+    <svg aria-hidden="true" className="atlas-svg" viewBox="0 0 200 100">
       <path className="graph-edge" d="M48 50h28M124 50h28" fill="none" strokeWidth="1.5" />
       <rect className="atlas-theme" height="32" rx="5" width="40" x="8" y="34" />
       <g transform="translate(70 20) scale(.75)">

@@ -9,11 +9,11 @@ export default function LoginScreen({ onLogin }) {
   const [remember, setRemember] = useState(false);
   return <main className="login-page">
     <section className="login-brand-panel">
-      <div className="login-brand-top"><span className="brand-mark brand-mark-light"><RehalIcon size={28} /></span><div><strong>Ruang Jelajah</strong><span>Atlas tematik</span></div></div>
+      <div className="login-brand-top"><span className="brand-mark"><RehalIcon size={28} /></span><div><strong>Ruang Jelajah</strong><span>Atlas tematik</span></div></div>
       <div className="mihrab"><MihrabArch /><div className="mihrab-body">
         <p className="basmalah" dir="rtl" lang="ar">{BASMALAH}</p>
         <div className="login-story"><h1>Peta tema, ayat, dan surah.</h1><p>Tanyakan sebuah tema. Telusuri hubungan di peta dan baca ayat yang mendasari jawaban.</p></div>
-        <div aria-hidden="true" className="login-atlas"><AtlasPreviewSvg size={220} /><div className="graph-legend-preview"><span><i className="legend-dot theme" /> Tema</span><span><i className="legend-dot verse" /> Ayat</span><span><i className="legend-dot surah" /> Surah</span></div></div>
+        <div aria-hidden="true" className="login-atlas"><AtlasPreviewSvg /><div className="graph-legend-preview"><span><i className="legend-dot theme" /> Tema</span><span><i className="legend-dot verse" /> Ayat</span><span><i className="legend-dot surah" /> Surah</span></div></div>
       </div></div>
     </section>
     <section className="login-form-panel">

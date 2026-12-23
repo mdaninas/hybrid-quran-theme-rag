@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { MAX_QUESTION_LENGTH, SESSION_KEY, WS_URL } from "../constants";
+import { MAX_QUESTION_LENGTH, MAX_SAVED_MESSAGES, SESSION_KEY, WS_URL } from "../constants";
+import { scrollBehavior } from "../motion";
 import { emptyEvidence, normalizeEvidence, readMessages, saveEvidence, writeStorage } from "../session";
 import { BookOpenIcon, ChevronRightIcon, RehalIcon, SendIcon } from "./Icons";
 
@@ -75,7 +76,7 @@ export default function Chat({ onConnectionChange, onOpenSources, onUpdateEviden
   }, []);
 
   useEffect(() => {
-    setStorageError(!writeStorage(SESSION_KEY, messages.slice(-40)));
+    setStorageError(!writeStorage(SESSION_KEY, messages.slice(-MAX_SAVED_MESSAGES)));
   }, [messages]);
 
   useEffect(() => {
@@ -127,8 +128,8 @@ export default function Chat({ onConnectionChange, onOpenSources, onUpdateEviden
             finish("Jawaban belum tersedia. Silakan coba lagi."); return;
           }
           const message = { id: crypto.randomUUID(), role: "assistant", text: payload.jawaban_final,
-            evidence: evidenceRef.current, requestId: activeRef.current.id };
-          setMessages((current) => [...current, message].slice(-40));
+            evidence: evidenceRef.current };
+          setMessages((current) => [...current, message].slice(-MAX_SAVED_MESSAGES));
           finish();
         }
       };
@@ -152,9 +153,7 @@ export default function Chat({ onConnectionChange, onOpenSources, onUpdateEviden
   }, [finish]);
 
   useEffect(() => {
-    if (followScroll.current) bottomRef.current?.scrollIntoView({
-      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "end",
-    });
+    if (followScroll.current) bottomRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "end" });
   }, [messages, processing, error]);
 
   const sendQuestion = (question) => {
@@ -164,14 +163,14 @@ export default function Chat({ onConnectionChange, onOpenSources, onUpdateEviden
     const socket = wsRef.current;
     if (socket?.readyState !== WebSocket.OPEN) { setError("Koneksi belum siap. Pertanyaan tetap tersimpan di kolom input."); setInput(text); return; }
     const id = crypto.randomUUID();
-    activeRef.current = { id, text };
+    activeRef.current = { id };
     evidenceRef.current = emptyEvidence();
     followScroll.current = true;
     setError(""); setProcessing(true); setActiveStep("STEP1"); setThought("");
     // Keep the question available for retry if the connection fails.
     try { socket.send(JSON.stringify({ type: "ask", request_id: id, pertanyaan: text })); }
     catch { finish("Pertanyaan gagal dikirim. Silakan coba lagi."); return; }
-    setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text, evidence: emptyEvidence() }].slice(-40));
+    setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text, evidence: emptyEvidence() }].slice(-MAX_SAVED_MESSAGES));
     setInput("");
     callbacks.current.onUpdateEvidence(emptyEvidence());
     saveEvidence(emptyEvidence());
@@ -198,7 +197,7 @@ export default function Chat({ onConnectionChange, onOpenSources, onUpdateEviden
   const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.text;
 
   return <div className="chat-experience">
-    <div className="chat-heading is-compact">
+    <div className="chat-heading">
       <div><h1>Tanya peta</h1><p>{profile.name === "Tamu" ? "Assalamu'alaikum. Ajukan tema untuk menelusuri ayat." : `Assalamu'alaikum, ${profile.name.split(" ")[0]}. Selamat menjelajah.`}</p></div>
       <button className="message-copy-button" type="button" disabled={processing || !messages.length} onClick={clear}>Percakapan baru</button>
     </div>
@@ -219,7 +218,7 @@ export default function Chat({ onConnectionChange, onOpenSources, onUpdateEviden
             </button>}
           </div>
         </article>)}
-        {processing && <article className="message-row message-assistant processing-row">
+        {processing && <article className="message-row message-assistant">
           <span className="assistant-avatar"><RehalIcon size={24} /></span>
           <div className="progress-card" role="status">
             <div className="progress-card-title"><span className="thinking-dots"><i /><i /><i /></span>{progressLabels[activeStep] || "Menyiapkan jawaban"}</div>

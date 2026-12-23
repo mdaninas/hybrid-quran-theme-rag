@@ -1,4 +1,4 @@
-import { SESSION_GRAPH_KEY, SESSION_KEY } from "./constants";
+import { MAX_SAVED_MESSAGES, SESSION_GRAPH_KEY, SESSION_KEY } from "./constants";
 
 export const emptyEvidence = () => ({ sources: [], graphs: [] });
 
@@ -48,7 +48,7 @@ export function readMessages() {
       || !["user", "assistant"].includes(m.role)) return false;
     ids.add(m.id);
     return true;
-  }).slice(-40).map((m) => ({ ...m, evidence: normalizeEvidence(m.evidence) }));
+  }).slice(-MAX_SAVED_MESSAGES).map((m) => ({ ...m, evidence: normalizeEvidence(m.evidence) }));
 }
 
 export function saveEvidence(evidence) {

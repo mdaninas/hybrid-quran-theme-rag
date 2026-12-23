@@ -1,37 +1,60 @@
 # Thematic Qur'an Hybrid RAG
 
-Sistem tanya jawab tematik Al-Qur'an yang menggabungkan pencarian embedding Pinecone,
-penelusuran Neo4j, dan jawaban bersitasi. Frontend menampilkan percakapan, peta hubungan,
-serta teks Arab dan terjemahan ayat sumber. Proyek skripsi Universitas Islam Riau.
+A thematic question-answering system for the Qur'an. It combines Pinecone vector search, word
+search over theme names and verse translations, a Neo4j theme graph, and LLM answers with
+checked citations. The frontend shows the conversation, a relationship map, and the Arabic
+text and Indonesian translation of every source verse. Questions and answers are in Indonesian.
 
-## Alur aplikasi
+**Live site:** https://hybrid-rag-quran.nasution.online
 
-1. LLM mengubah pertanyaan menjadi beberapa frasa pencarian: topik inti dan sinonimnya.
-2. Kandidat jalur dikumpulkan dari Pinecone, nama tema, dan teks terjemahan ayat, lalu LLM
-   memilih hingga lima yang relevan. Jalur yang hanya cocok lewat teks ayat memakai ayat itu saja.
-3. Sistem menyiapkan penelusuran jalur tema.
-4. Neo4j dibaca memakai parameter, kedalaman jalur yang tepat, dan daftar ID ayat dari
-   dataset lokal. Ayat dideduplikasi dan dipilih bergiliran antartema, dengan batas konteks.
-5. LLM menyusun jawaban; ID sitasi diperiksa terhadap sumber. Jika tidak ada sumber,
-   LLM penjawab tidak dipanggil. Jika sitasi tidak valid, jawaban diganti pesan cadangan.
+The site runs on a free plan and sleeps after about 15 minutes without visitors, so the first
+visit after that can take around a minute.
 
-Backend mengirim langkah, ayat, dan data simpul/relasi melalui WebSocket. Browser
-menggambar data itu dengan vis-network. **Kredensial Neo4j tidak pernah dikirim ke browser.**
-Peta dan jawaban memakai kumpulan ayat yang sama. Setiap jawaban menyimpan sumbernya sendiri.
+This is an undergraduate thesis project at Universitas Islam Riau.
 
-Validasi sitasi memeriksa ID dan label tautan; ini belum membuktikan ketepatan tafsir atau
-bahwa setiap klaim benar-benar didukung ayat. Tetap periksa sumber sebelum mengutip.
+## How it works
 
-## Persyaratan
+1. **Rewrite.** An LLM turns the question into a few short search phrases: the core topic plus
+   synonyms commonly used in Qur'an translations.
+2. **Find themes.** Candidate theme paths come from three searches: Pinecone embeddings, theme
+   names, and verse translations. An LLM then picks up to five relevant paths, or none.
+   A path found only through a verse's text contributes just the matching verses.
+3. **Prepare.** The selected paths are passed on for graph traversal.
+4. **Fetch verses.** Neo4j is read with parameterized queries, the exact path depth, and the
+   verse IDs listed in the local dataset. Consecutive repeated theme names (for example
+   `QISAS > QISAS`) are collapsed to match the graph. Verses are deduplicated and taken in turn
+   from each theme, within the context limit.
+5. **Answer.** An LLM writes the answer and its citation IDs are checked against the sources.
+   Without sources, the answering LLM is not called. If a citation is invalid, the answer is
+   replaced by a fallback message.
 
-- Python **3.12** untuk lockfile yang disediakan; Node **24 LTS** untuk frontend dan tes.
-- Neo4j, indeks Pinecone yang telah diisi, dan API key OpenAI untuk pencarian nyata.
-- Berkas `quranrag/process/tematik_.json` dan `process/READY/NODE_AYAT.json` harus ikut
-  tersedia saat runtime; katalog tersebut memisahkan cabang dengan nama tema yang sama.
+The backend streams steps, verses, and graph data over WebSocket, and the browser draws the
+map with vis-network. **Neo4j credentials are never sent to the browser.** The map and the
+answer use the same set of verses, and each answer keeps its own sources.
 
-## Instalasi
+Citation validation checks verse IDs and link labels only. It does not check quoted text, prove
+an interpretation, or prove that a verse supports every claim. Quotes may be partial.
+Always check the source before citing.
 
-Jalankan dari root repositori. Contoh PowerShell dengan uv:
+## Services
+
+| Service | Use |
+| --- | --- |
+| OpenAI | `text-embedding-ada-002` for embeddings; `gpt-4o-mini-2024-07-18` by default for the LLM steps |
+| Pinecone | Index `quran-tematik` with one vector per theme path |
+| Neo4j Aura | Graph of themes, verses, and surahs |
+| Render | Hosts the frontend and backend as one Docker service |
+
+## Requirements
+
+- Python **3.12** for the provided lockfiles, and Node **24 LTS** for the frontend and tests.
+- Neo4j, a populated Pinecone index, and an OpenAI API key for real searches.
+- `quranrag/process/tematik_.json` and `quranrag/process/READY/NODE_AYAT.json` at runtime.
+  They power the word search and keep branches with identical theme names apart.
+
+## Installation
+
+Run from the repository root. PowerShell example with uv:
 
 ```powershell
 uv venv .venv --python 3.12
@@ -40,115 +63,134 @@ Copy-Item quranrag/env.example quranrag/.env
 npm --prefix quranragfrontend ci
 ```
 
-Alternatif tanpa uv: buat virtual environment memakai Python 3.12, lalu jalankan
-`python -m pip install -r quranrag/requirements-dev.lock`. Untuk runtime tanpa alat tes,
-gunakan `quranrag/requirements.lock`. Pada Linux/macOS, interpreter venv ada di `.venv/bin/python`.
-Jangan menimpa `.env` yang sudah terisi saat mengulang instalasi.
+Without uv, create a Python 3.12 virtual environment and run
+`python -m pip install -r quranrag/requirements-dev.lock`. For a runtime without test tools, use
+`quranrag/requirements.lock`. On Linux and macOS the interpreter is `.venv/bin/python`.
+Do not overwrite an existing `.env` when repeating the installation.
 
-Isi enam variabel wajib pada `.env`: `NEO4J_LOKAL_URI`, `NEO4J_LOKAL_USER`,
-`NEO4J_LOKAL_PASSWORD`, `OPENAI_API_KEY`, `PINECONE_API_KEY`, dan `INDEX_NAME1`.
-`EMBEDDING_MODEL` harus sama dengan model saat membuat indeks; kesamaan dimensi saja
-tidak menjamin ruang embedding yang sama. Default tetap `text-embedding-ada-002`.
+Set the six required variables in `quranrag/.env`:
 
-Frontend tidak membutuhkan `.env` untuk pengembangan lokal. `VITE_WS_URL` hanya diperlukan
-jika endpoint WebSocket berbeda. Semua nilai `VITE_*` bersifat publik.
+| Variable | Value |
+| --- | --- |
+| `NEO4J_LOKAL_URI` | Neo4j address. Despite the name, it can point to Aura (`neo4j+s://...`) |
+| `NEO4J_LOKAL_USER`, `NEO4J_LOKAL_PASSWORD` | Neo4j account, preferably read-only |
+| `OPENAI_API_KEY` | OpenAI key |
+| `PINECONE_API_KEY` | Pinecone key |
+| `INDEX_NAME1` | Pinecone index name, such as `quran-tematik` |
 
-## Menjalankan
+Set `NEO4J_DATABASE` too if the database is not named `neo4j`. `EMBEDDING_MODEL` must be the
+model that built the index. A different model with the same dimensions raises no error but
+returns meaningless results.
 
-Terminal pertama, dari root repositori:
+The frontend needs no `.env` for local development. Set `VITE_WS_URL` only if the WebSocket
+endpoint is elsewhere. Every `VITE_*` value is public.
+
+## Running locally
+
+First terminal, from the repository root:
 
 ```powershell
 ./.venv/Scripts/python.exe -m uvicorn websocketapi:api --app-dir quranrag --host 127.0.0.1 --port 8000 --ws-max-size 16384
 ```
 
-Terminal kedua:
+Second terminal:
 
 ```powershell
 npm --prefix quranragfrontend run dev
 ```
 
-Buka [aplikasi lokal](http://127.0.0.1:5173). Vite menggunakan port tetap 5173 dan proxy
-`/ws` ke backend. Mode tamu atau nama panggilan adalah **profil lokal, bukan autentikasi**.
-Riwayat dibatasi 40 pesan pada sesi tab; opsi ingat nama hanya menyimpan profil.
-Pertanyaan dan konteks dikirim ke layanan eksternal untuk embedding dan pembuatan jawaban.
+Open http://127.0.0.1:5173. Vite uses the fixed port 5173 and proxies `/ws` to the backend.
+Guest mode and nicknames are **local profiles, not authentication**. History is limited to 40
+messages per tab session, and the remember-me option stores only the profile. Questions and
+context are sent to external services for embedding and answering.
 
-Mode terminal:
+To ask one question in the terminal:
 
 ```powershell
 ./.venv/Scripts/python.exe quranrag/multi_agent.py
 ```
 
-`GET /health` mengembalikan `configured` atau HTTP 503 `not_configured`, beserta nama
-variabel yang belum diisi. Endpoint ini **tidak menguji konektivitas layanan eksternal**.
-Backend dapat dijalankan tanpa API key untuk memeriksa antarmuka dan penanganan kegagalan.
+`GET /health` returns `configured`, or HTTP 503 `not_configured` with the names of the missing
+variables. It **does not test the external services**. The backend can run without API keys to
+check the interface and error handling.
 
-## Menjalankan online
+## Deployment
 
-`Dockerfile` membuat satu image berisi frontend dan backend. Uji di komputer sendiri:
+The `Dockerfile` builds one image with the frontend and backend. To try it locally:
 
 ```powershell
 docker build -t quranrag .
 docker run --rm -p 8000:8000 --env-file quranrag/.env -e ALLOWED_ORIGINS=http://localhost:8000 quranrag
 ```
 
-Di server, isi variabel wajib dari `quranrag/env.example` lewat pengaturan layanan, bukan
-lewat Git, lalu isi `ALLOWED_ORIGINS` dengan alamat situs lengkap, termasuk `https://`.
-Port mengikuti variabel `PORT` (default 8000); alamat pemeriksaan kesehatan adalah `/health`.
+The live site is deployed by Render from [`render.yaml`](render.yaml). **Every commit to `main`
+is deployed automatically.** Secrets are set in the Render dashboard, never in Git.
 
-Untuk dua layanan terpisah, jalankan image ini sebagai backend dan build frontend dengan
-`VITE_WS_URL=wss://alamat-backend/ws/ask`. `ALLOWED_ORIGINS` tetap berisi alamat frontend.
+On any host, set the required variables and `ALLOWED_ORIGINS` to the full site address,
+including `https://`. The port follows `PORT` (default 8000) and the health check is `/health`.
+To run two services, use this image as the backend and build the frontend with
+`VITE_WS_URL=wss://backend-address/ws/ask`; `ALLOWED_ORIGINS` stays the frontend address.
 
-Di belakang proxy, batas per IP dihitung bersama untuk pengunjung yang datang lewat proxy
-yang sama. Untuk memisahkannya, isi `FORWARDED_ALLOW_IPS` hanya dengan IP proxy tepercaya.
-**Situs ini tidak memiliki login**, jadi setiap pengunjung memakai saldo OpenAI pemilik.
+Security notes:
 
-## Batas dan penanganan kegagalan
+- **The site has no login.** Every visitor uses the owner's OpenAI balance, so set a usage limit
+  on the OpenAI account.
+- The origin check restricts browsers only; other clients can send their own Origin header.
+- The rate limiter lives in memory per process. Visitors behind the same proxy share one limit
+  unless `FORWARDED_ALLOW_IPS` lists the trusted proxy IPs.
+- Use a read-only Neo4j account at runtime where possible. Parameterized queries and read
+  routing do not replace database permissions.
 
-| Batas default | Nilai |
+## Limits and failure handling
+
+| Default limit | Value |
 | --- | --- |
-| Panjang pertanyaan | 2.000 karakter |
-| Frame aplikasi | 16 KiB; gunakan juga `--ws-max-size 16384` |
-| Durasi permintaan | 120 detik, dapat diturunkan lewat `.env` |
-| Permintaan aktif | 4 per proses |
-| Pertanyaan per IP | 12 per menit per proses |
-| Jalur tematik | 5 |
-| Ayat per jalur | 25, urut nomor surah lalu ayat |
-| Konteks akhir | 60 ayat unik / 30.000 karakter JSON |
+| Question length | 2,000 characters |
+| Application frame | 16 KiB; also use `--ws-max-size 16384` |
+| Request duration | 120 seconds, can be lowered in `.env` |
+| Active requests | 4 per process |
+| Questions per IP | 12 per minute per process |
+| Theme paths | 5 |
+| Verses per path | 25, ordered by surah and verse |
+| Final context | 60 unique verses / 30,000 JSON characters |
 
-Hentikan membatalkan tugas server; koneksi putus juga membatalkan tugas aktif.
-Frontend mencoba menyambungkan ulang dengan jeda meningkat hingga 15 detik. Pengiriman
-ulang dilakukan lewat tombol **Coba lagi** agar pertanyaan berbiaya tidak diulang diam-diam.
-Timeout frontend 150 detik menjadi batas cadangan bila server tidak merespons.
+Stopping a request or losing the connection cancels the server task. The frontend reconnects
+with a delay that grows to 15 seconds. Resending needs the retry button, so a paid question is
+never repeated silently. A 150-second frontend timeout is the backstop if the server is silent.
 
-## Dataset dan ingestion
+## Dataset and ingestion
 
-Korpus berisi 114 surah, 6.236 ayat, dan 2.809 jalur tematik. Audit menemukan 8 referensi
-tematik yang tidak tersedia serta 44 nama tema akhir ambigu dengan daftar ayat berbeda.
-Rincian lokasi tersedia dalam [laporan kualitas data](docs/data-quality.json).
-Runtime menyaring referensi tidak valid dan membatasi ayat sesuai jalur lengkap pada katalog.
-Nomor pengganti tidak ditebak; koreksi sumber membutuhkan pemeriksaan manusia.
+The corpus has 114 surahs, 6,236 verses, and 2,809 theme paths. An audit found 8 theme
+references to verses that do not exist, and 44 ambiguous leaf theme names with different verse
+lists. See the [data quality report](docs/data-quality.json). The runtime filters out invalid
+references and limits verses to the full path in the catalog. Replacement numbers are not
+guessed; fixing the source needs human review.
 
-Validasi offline, tanpa `.env` atau Neo4j:
+Offline validation, without `.env` or Neo4j:
 
 ```powershell
 python quranrag/process/validate_data.py --output output/data-quality.json
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File quranrag/process/ingest_neo4j_safe.ps1 -ValidateOnly
 ```
 
-Tambahkan `--strict` ke validator Python agar anomali menghasilkan exit code 1. Dengan
-dataset saat ini, mode strict memang gagal karena 8 referensi tersebut.
+Add `--strict` to the Python validator to exit with code 1 on anomalies. The current dataset
+fails strict mode because of the 8 references above.
 
-Ingestion nyata membutuhkan akun dengan izin tulis dan Neo4j HTTP API pada port 7474:
+To fill a **new, empty** database, use an account with write access and the Neo4j HTTP API on
+port 7474:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File quranrag/process/ingest_neo4j_safe.ps1
 ```
 
-Skrip memakai `MERGE` dan dapat dijalankan ulang. Notebook lama adalah arsip persiapan data;
-beberapa sel menghapus data, sehingga jangan menjalankannya sekaligus. Dependensi notebook
-tidak menjadi bagian dari lockfile runtime yang telah dirampingkan.
+> [!WARNING]
+> Do not run the full script against the existing graph. That graph uses different property
+> names, so the script would create duplicate nodes. The notebooks are an archive of the data
+> preparation, and some cells **delete all data** in the database or index set in `.env`.
 
-## Pengujian dan audit dependensi
+Notebook dependencies are not part of the runtime lockfile.
+
+## Tests and dependency audit
 
 ```powershell
 python -m pytest -q
@@ -159,84 +201,64 @@ npm --prefix quranragfrontend audit --audit-level=moderate
 python -m pip_audit --progress-spinner off
 ```
 
-Tes memakai pengganti layanan eksternal; tidak membutuhkan key atau memanggil LLM berbayar.
-CI menjalankan tes, lint, build, audit dependensi, dan laporan dataset pada push/pull request.
-Validator data di CI berjalan dalam mode laporan karena anomali sumber sudah diketahui.
+Tests replace the external services, so they need no keys and make no paid LLM calls. CI runs
+tests, lint, build, dependency audits, the dataset report, and a Docker image check on every
+push and pull request.
 
-Lockfile Python dikompilasi untuk Python 3.12. Perbarui secara sengaja dan ulangi tes:
+The lockfiles are compiled for Python 3.12. Update them deliberately, then rerun the tests:
 
 ```powershell
 uv pip compile quranrag/requirement.txt --python-version 3.12 -o quranrag/requirements.lock --no-annotate
 uv pip compile quranrag/requirements-dev.txt --python-version 3.12 -o quranrag/requirements-dev.lock --no-annotate
 ```
 
-## Mengukur kualitas retrieval
+## Measuring retrieval quality
 
-`quranrag/evaluate.py` membandingkan prediksi tersimpan dengan JSONL acuan yang telah
-ditinjau manusia. Format satu baris kasus:
-
-```json
-{"id":"kasus-001","question":"Pertanyaan yang ditinjau","expected_verse_ids":["2:153"]}
-```
-
-Format satu baris prediksi, mempertahankan urutan retrieval:
+`quranrag/evaluate.py` compares saved predictions with a human-reviewed JSONL reference.
+One case per line:
 
 ```json
-{"id":"kasus-001","retrieved_verse_ids":["2:153","2:155"]}
+{"id":"case-001","question":"A reviewed question","expected_verse_ids":["2:153"]}
 ```
 
-Contoh ini hanya format, bukan benchmark tervalidasi. Gunakan daftar acuan kosong untuk
-kasus yang tidak dapat dijawab dari korpus. ID kasus harus sama persis pada kedua berkas.
+One prediction per line, in retrieval order:
+
+```json
+{"id":"case-001","retrieved_verse_ids":["2:153","2:155"]}
+```
+
+These lines only show the format; they are not a validated benchmark. Use an empty expected list
+for questions the corpus cannot answer. Case IDs must match exactly in both files.
 
 ```powershell
 python quranrag/evaluate.py --cases output/cases.jsonl --predictions output/predictions.jsonl --k 5 --output output/evaluation.json
 ```
 
-Hasil: recall@k, precision@k (jumlah benar dibagi k), MRR@k (kebalikan peringkat hasil benar
-pertama), serta akurasi tidak mengambil ayat pada kasus tanpa jawaban. Duplikat dihapus
-tanpa mengubah urutan. Evaluator ini mengukur retrieval, bukan kebenaran jawaban LLM.
+The results are recall@k, precision@k, MRR@k, and how often the system correctly retrieves
+nothing for unanswerable cases. This measures retrieval, not the correctness of LLM answers.
 
-## Deployment
-
-Demo ini belum mempunyai login server atau kuota per pengguna. Origin check membatasi
-browser, tetapi klien HTTP dapat mengirim Origin sendiri. Sebelum publikasi, tambahkan
-autentikasi, HTTPS/WSS, reverse proxy, batas koneksi/frame dan kuota terpusat. Rate limiter
-sekarang berbasis memori per proses dan alamat klien dari ASGI; konfigurasi trusted proxy
-dibutuhkan bila aplikasi berada di belakang proxy. Gunakan akun Neo4j baca saja untuk runtime.
-Query berparameter dan routing baca tidak menggantikan izin database.
-
-Build frontend diasumsikan disajikan bersama proxy `/ws/ask`. Origin publik harus masuk
-`ALLOWED_ORIGINS`; jika backend terpisah, isi `VITE_WS_URL` sebelum build.
-
-### Migrasi versi lama
-
-- `/graph-config`, `GRAPH_CONFIG_TOKEN`, `VITE_API_BASE`, serta koneksi Bolt browser dihapus.
-- `GRAPH_CONFIG_ORIGINS` sementara diterima sebagai fallback untuk `ALLOWED_ORIGINS`.
-- Frontend/backend harus diperbarui bersama karena payload sekarang memakai `graphs` dan
-  `sources`, bukan Cypher. Riwayat versi lama dan cache kredensial sesi lama dibersihkan.
-- Perubahan ini tidak mengubah atau meng-ingest database. Jika kredensial pernah terekspos
-  lewat versi lama yang dapat diakses publik, ganti kredensial tersebut.
-
-## Struktur
+## Project structure
 
 ```text
+Dockerfile, render.yaml      single-service image and Render blueprint
 quranrag/
-  config.py                  konfigurasi dan batas
-  websocketapi.py            transport, validasi, pembatalan, rate limit
-  multi_agent.py             pipeline LangGraph lima langkah
-  module/catalog.py          katalog jalur → ID ayat yang valid
-  module/retrieval.py         deduplikasi, konteks, graf, validasi sitasi
-  module/skill/              embedding, Neo4j, rewriting, reasoning
-  process/                   sumber data, ingestion, validasi offline
-  tests/                     tes regresi tanpa layanan eksternal
-  evaluate.py                evaluasi retrieval offline
+  config.py                  settings and limits
+  websocketapi.py            transport, validation, cancellation, rate limit
+  multi_agent.py             five-step LangGraph pipeline
+  module/catalog.py          theme path to valid verse IDs, verse texts
+  module/lexical.py          word search over theme names and translations
+  module/retrieval.py        candidates, context, graph data, citation validation
+  module/skill/              rewriting, embedding search, path selection, Neo4j, answering
+  process/                   source data, ingestion, offline validation
+  tests/                     regression tests without external services
+  evaluate.py                offline retrieval evaluation
 quranragfrontend/src/
-  components/                profil demo, chat, peta, sumber ayat
-  session.js                 validasi dan penyimpanan sesi
-docs/                        audit implementasi dan kualitas data
+  components/                profile, chat, map, source verses
+  session.js                 session validation and storage
+docs/                        implementation audit and data quality report
 ```
 
-## Penulis
+## Author
 
-Muhammad Dani Nasution · Teknik Informatika, Universitas Islam Riau ·
+Muhammad Dani Nasution · Informatics Engineering, Universitas Islam Riau ·
 [@mdaninas](https://github.com/mdaninas)

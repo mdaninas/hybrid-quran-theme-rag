@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { ayahEnd, toStandardArabic } from "../arabic";
 import { SESSION_GRAPH_KEY } from "../constants";
 import { emptyEvidence, normalizeEvidence, readStorage, saveEvidence } from "../session";
 import Chat from "./Chat";
 import GraphBoundary from "./GraphBoundary";
-import { AtlasPreviewSvg, BookOpenIcon, LogOutIcon, MessageIcon, NetworkIcon, WifiIcon, WifiOffIcon } from "./Icons";
+import { AtlasPreviewSvg, BookOpenIcon, LogOutIcon, MessageIcon, NetworkIcon, RehalIcon, WifiIcon, WifiOffIcon } from "./Icons";
 
 const ThematicGraph = lazy(() => import("./Popoto"));
 
@@ -33,7 +34,7 @@ export default function Layout({ profile, onLogout }) {
   return <div className="app-shell">
     <a className="skip-link" href="#main-chat" onClick={() => setMobileView("chat")}>Lewati ke percakapan</a>
     <header className="topbar">
-      <div className="topbar-brand"><span className="brand-mark"><BookOpenIcon size={24} /></span><div><strong>Ruang Jelajah</strong><span>Al-Qur&apos;an Tematik</span></div></div>
+      <div className="topbar-brand"><span className="brand-mark"><RehalIcon size={28} /></span><div><strong>Ruang Jelajah</strong><span>Al-Qur&apos;an Tematik</span></div></div>
       <div className="topbar-actions">
         <span className={`connection-pill connection-${connection}`} role="status">{connection === "connected" ? <WifiIcon size={16} /> : <WifiOffIcon size={16} />}{connection === "connected" ? "Terhubung" : connection === "connecting" ? "Menghubungkan" : "Terputus"}</span>
         <div className="profile-chip"><span className="profile-avatar">{initials}</span><span className="profile-name"><strong>{profile.name}</strong><small>{profile.mode === "guest" ? "Mode tamu" : "Mode demo"}</small></span></div>
@@ -62,7 +63,7 @@ export default function Layout({ profile, onLogout }) {
               <button className="verse-select" aria-pressed={source.id_surah_ayat === selectedVerseId} onClick={() => selectVerse(source.id_surah_ayat)} type="button">
                 <span className="verse-number">{index + 1}</span><span><strong>QS. {source.surah}</strong><small>{source.id_surah_ayat}</small></span>
               </button>
-              {source.ayat_arab && <p className="verse-arabic" dir="rtl" lang="ar">{source.ayat_arab}</p>}
+              {source.ayat_arab && <p className="verse-arabic" dir="rtl" lang="ar">{toStandardArabic(source.ayat_arab)}{" "}<span className="ayah-end">{ayahEnd(source.id_surah_ayat)}</span></p>}
               <p className="verse-translation">{source.ayat_indonesia}</p>
               {source.themes?.length > 0 && <details className="source-themes"><summary>Jalur tema</summary><ul>{source.themes.map((theme) => <li key={theme}>{theme}</li>)}</ul></details>}
             </article>)}</div>

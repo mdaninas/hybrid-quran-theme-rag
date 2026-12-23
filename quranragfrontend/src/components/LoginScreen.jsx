@@ -1,17 +1,23 @@
 import { useState } from "react";
-import { ArrowRightIcon, AtlasPreviewSvg, BookOpenIcon } from "./Icons";
+import { ArrowRightIcon, AtlasPreviewSvg, MihrabArch, RehalIcon } from "./Icons";
+
+// Same text as QS. 1:1 in the dataset.
+const BASMALAH = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ";
 
 export default function LoginScreen({ onLogin }) {
   const [name, setName] = useState("");
   const [remember, setRemember] = useState(false);
   return <main className="login-page">
     <section className="login-brand-panel">
-      <div className="login-brand-top"><span className="brand-mark brand-mark-light"><BookOpenIcon size={24} /></span><div><strong>Ruang Jelajah</strong><span>Atlas tematik</span></div></div>
-      <div className="login-story"><p className="login-kicker">Knowledge graph Al-Qur&apos;an</p><h1>Peta tema, ayat, dan surah.</h1><p>Tanyakan sebuah tema. Telusuri hubungan di peta dan baca ayat yang mendasari jawaban.</p></div>
-      <div aria-hidden="true" className="login-atlas"><AtlasPreviewSvg size={220} /><div className="graph-legend-preview"><span><i className="legend-dot theme" /> Tema</span><span><i className="legend-dot verse" /> Ayat</span><span><i className="legend-dot surah" /> Surah</span></div></div>
+      <div className="login-brand-top"><span className="brand-mark brand-mark-light"><RehalIcon size={28} /></span><div><strong>Ruang Jelajah</strong><span>Atlas tematik</span></div></div>
+      <div className="mihrab"><MihrabArch /><div className="mihrab-body">
+        <p className="basmalah" dir="rtl" lang="ar">{BASMALAH}</p>
+        <div className="login-story"><h1>Peta tema, ayat, dan surah.</h1><p>Tanyakan sebuah tema. Telusuri hubungan di peta dan baca ayat yang mendasari jawaban.</p></div>
+        <div aria-hidden="true" className="login-atlas"><AtlasPreviewSvg size={220} /><div className="graph-legend-preview"><span><i className="legend-dot theme" /> Tema</span><span><i className="legend-dot verse" /> Ayat</span><span><i className="legend-dot surah" /> Surah</span></div></div>
+      </div></div>
     </section>
     <section className="login-form-panel">
-      <div className="login-mobile-brand"><span className="brand-mark"><BookOpenIcon size={24} /></span><strong>Ruang Jelajah</strong></div>
+      <div className="login-mobile-brand"><span className="brand-mark"><RehalIcon size={28} /></span><strong>Ruang Jelajah</strong><p className="basmalah" dir="rtl" lang="ar">{BASMALAH}</p></div>
       <div className="login-form-wrap">
         <h2>Mulai menjelajah</h2><p className="login-subtitle">Temukan ayat melalui tema yang ingin Anda pahami.</p>
         <div className="local-mode-note"><span className="local-mode-dot" /><p><strong>Demo tanpa akun</strong><br />Profil dan riwayat disimpan di browser ini. Pertanyaan dikirim ke layanan AI untuk mencari dan menyusun jawaban.</p></div>

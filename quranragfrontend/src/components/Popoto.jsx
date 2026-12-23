@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Network } from "vis-network/esnext";
+import { toStandardArabic } from "../arabic";
 import { MaximizeIcon, RefreshIcon } from "./Icons";
 
 function tooltip(node) {
@@ -11,7 +12,7 @@ function tooltip(node) {
   if (node.arabic) {
     const arabic = document.createElement("p");
     arabic.className = "graph-tooltip-arabic";
-    arabic.lang = "ar"; arabic.dir = "rtl"; arabic.textContent = node.arabic;
+    arabic.lang = "ar"; arabic.dir = "rtl"; arabic.textContent = toStandardArabic(node.arabic);
     element.append(arabic);
   }
   if (node.translation) {
@@ -25,6 +26,45 @@ function tooltip(node) {
 
 function wrapLabel(label) {
   return String(label || "").match(/.{1,23}(?:\s|$)|.{1,23}/g)?.slice(0, 4).map((s) => s.trim()).join("\n") || "";
+}
+
+/** Draws a verse as an eight-pointed star (khatam) with its reference underneath. */
+function verseStar({ ctx, x, y, label, state: { selected, hover } }) {
+  const radius = selected ? 25 : 21;
+  const star = (size) => {
+    ctx.beginPath();
+    for (let i = 0; i < 16; i += 1) {
+      const r = i % 2 ? size * 0.7654 : size;
+      ctx.lineTo(x + r * Math.cos((i * Math.PI) / 8), y + r * Math.sin((i * Math.PI) / 8));
+    }
+    ctx.closePath();
+  };
+  return {
+    drawNode() {
+      ctx.save();
+      star(radius);
+      ctx.fillStyle = selected || hover ? "#d9b257" : "#c39a3f";
+      ctx.fill();
+      ctx.lineWidth = selected ? 3 : 1.5;
+      ctx.strokeStyle = selected ? "#0f4a3f" : "#7a5710";
+      ctx.stroke();
+      star(radius * 0.68);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "#fffdf6";
+      ctx.stroke();
+      ctx.restore();
+    },
+    drawExternalLabel() {
+      ctx.save();
+      ctx.font = '600 13px "IBM Plex Sans", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "#5c420c";
+      ctx.fillText(label, x, y + radius + 5);
+      ctx.restore();
+    },
+    nodeDimensions: { width: radius * 2, height: radius * 2 },
+  };
 }
 
 export default function ThematicGraph({ graphs, selectedVerseId, onSelectVerse }) {
@@ -61,11 +101,11 @@ export default function ThematicGraph({ graphs, selectedVerseId, onSelectVerse }
         layout: { randomSeed: 17 },
         nodes: { shape: "box", margin: 12, font: { color: "#ffffff", size: 13, face: "IBM Plex Sans" }, borderWidth: 2 },
         groups: {
-          theme: { color: { background: "#1e2933", border: "#0f1720", highlight: { background: "#334756", border: "#c45c26" } } },
-          verse: { shape: "dot", size: 19, color: { background: "#c45c26", border: "#9a451c", highlight: { background: "#e17e43", border: "#643118" } }, font: { color: "#65331b" } },
-          surah: { color: { background: "#386a61", border: "#245047", highlight: { background: "#4a8277", border: "#c45c26" } } },
+          theme: { color: { background: "#0f4a3f", border: "#0a352d", highlight: { background: "#17614f", border: "#c39a3f" }, hover: { background: "#17614f", border: "#0a352d" } } },
+          verse: { shape: "custom", ctxRenderer: verseStar },
+          surah: { color: { background: "#235a86", border: "#183f5f", highlight: { background: "#2f6f9f", border: "#c39a3f" }, hover: { background: "#2f6f9f", border: "#183f5f" } }, shapeProperties: { borderRadius: 18 } },
         },
-        edges: { arrows: { to: { enabled: true, scaleFactor: 0.6 } }, width: 1.7, color: "#8a9aa3", smooth: { type: "continuous" } },
+        edges: { arrows: { to: { enabled: true, scaleFactor: 0.6 } }, width: 1.7, color: { color: "#a9a487", highlight: "#8a6414", hover: "#8a6414" }, smooth: { type: "continuous" } },
         interaction: { hover: true, keyboard: { enabled: true, bindToWindow: false } },
         physics: { solver: "forceAtlas2Based", forceAtlas2Based: { gravitationalConstant: -45, springLength: 100, avoidOverlap: 0.5 }, stabilization: { iterations: 160 } },
       });

@@ -3,7 +3,7 @@ import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MAX_QUESTION_LENGTH, SESSION_KEY, WS_URL } from "../constants";
 import { emptyEvidence, normalizeEvidence, readMessages, saveEvidence, writeStorage } from "../session";
-import { BookOpenIcon, ChevronRightIcon, SendIcon } from "./Icons";
+import { BookOpenIcon, ChevronRightIcon, RehalIcon, SendIcon } from "./Icons";
 
 const suggestions = ["Apa makna sabar dalam Al-Qur'an?", "Ayat tentang ketenangan hati", "Bagaimana Al-Qur'an menjelaskan keadilan?"];
 const progressLabels = {
@@ -199,7 +199,7 @@ export default function Chat({ onConnectionChange, onOpenSources, onUpdateEviden
 
   return <div className="chat-experience">
     <div className="chat-heading is-compact">
-      <div><h1>Tanya peta</h1><p>{profile.name === "Tamu" ? "Ajukan tema untuk menelusuri ayat." : `Selamat menjelajah, ${profile.name.split(" ")[0]}.`}</p></div>
+      <div><h1>Tanya peta</h1><p>{profile.name === "Tamu" ? "Assalamu'alaikum. Ajukan tema untuk menelusuri ayat." : `Assalamu'alaikum, ${profile.name.split(" ")[0]}. Selamat menjelajah.`}</p></div>
       <button className="message-copy-button" type="button" disabled={processing || !messages.length} onClick={clear}>Percakapan baru</button>
     </div>
     <div className="messages-scroll" ref={scrollRef} role="log" aria-label="Percakapan" aria-live="polite"
@@ -209,7 +209,7 @@ export default function Chat({ onConnectionChange, onOpenSources, onUpdateEviden
       </div></div>}
       <div className="message-list">
         {messages.map((message) => <article className={`message-row message-${message.role}`} key={message.id}>
-          {message.role === "assistant" && <span className="assistant-avatar"><BookOpenIcon size={16} /></span>}
+          {message.role === "assistant" && <span className="assistant-avatar"><RehalIcon size={24} /></span>}
           <div className="message-content">
             {message.role === "assistant" && <span className="message-author">Ruang Jelajah</span>}
             <div className="message-bubble">{message.role === "assistant"
@@ -220,7 +220,7 @@ export default function Chat({ onConnectionChange, onOpenSources, onUpdateEviden
           </div>
         </article>)}
         {processing && <article className="message-row message-assistant processing-row">
-          <span className="assistant-avatar"><BookOpenIcon size={16} /></span>
+          <span className="assistant-avatar"><RehalIcon size={24} /></span>
           <div className="progress-card" role="status">
             <div className="progress-card-title"><span className="thinking-dots"><i /><i /><i /></span>{progressLabels[activeStep] || "Menyiapkan jawaban"}</div>
             {thought && <p className="agent-thought">{thought}</p>}

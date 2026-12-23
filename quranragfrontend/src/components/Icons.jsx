@@ -154,82 +154,51 @@ export function ChevronRightIcon(props) {
   );
 }
 
+/** Open mushaf resting on a rehal (wooden stand); the app's mark. */
+export function RehalIcon(props) {
+  return (
+    <IconBase {...props}>
+      <path {...strokeProps} d="M12 8.2C10 5.8 7.2 5 4 5v5.2l8 4 8-4V5c-3.2 0-6 .8-8 3.2ZM12 8.2v6" />
+      <path {...strokeProps} d="m5.5 19 10.3-6M18.5 19 8.2 13" />
+    </IconBase>
+  );
+}
+
+// Eight-pointed star (khatam), made of two overlapping squares, on an 80-unit grid.
+const KHATAM_PATH = "M80 40 68.28 51.72V68.28H51.72L40 80 28.28 68.28H11.72V51.72L0 40 11.72 28.28V11.72H28.28L40 0 51.72 11.72H68.28V28.28Z";
+
+/** Head of a mihrab: a keel arch with a double outline, joined to the frame below it. */
+export function MihrabArch() {
+  return (
+    <svg aria-hidden="true" className="mihrab-arch" preserveAspectRatio="none" viewBox="0 0 400 130">
+      <path className="mihrab-fill" d="M.8 130V112C.8 58 128 58 200 2c72 56 199.2 56 199.2 110v18Z" />
+      <path className="mihrab-line" d="M.8 130V112C.8 58 128 58 200 2c72 56 199.2 56 199.2 110v18" />
+      <path className="mihrab-line mihrab-line-inner" d="M10 130V114C10 67 131 66 200 13c69 53 190 54 190 101v16" />
+    </svg>
+  );
+}
+
+/** Theme, verse and surah drawn with the same shapes the graph uses. */
 export function AtlasPreviewSvg({ size = 200, className = "" }) {
-  const height = Math.round(size * 0.5);
   return (
     <svg
       aria-hidden="true"
       className={className ? `atlas-svg ${className}` : "atlas-svg"}
-      height={height}
+      height={Math.round(size * 0.5)}
       viewBox="0 0 200 100"
       width={size}
     >
-      <line className="graph-edge" stroke="currentColor" strokeWidth="2" x1="48" x2="88" y1="50" y2="50" />
-      <line className="graph-edge" stroke="currentColor" strokeWidth="2" x1="112" x2="152" y1="50" y2="50" />
-      <rect
-        className="graph-node-theme"
-        fill="var(--atlas-theme-fill, var(--slate))"
-        height="36"
-        rx="6"
-        stroke="var(--atlas-theme-stroke, var(--slate))"
-        strokeWidth="1.5"
-        width="40"
-        x="8"
-        y="32"
-      />
-      <text
-        fill="var(--atlas-theme-text, #ffffff)"
-        fontFamily='"IBM Plex Sans", "Segoe UI", sans-serif'
-        fontSize="14"
-        fontWeight="600"
-        textAnchor="middle"
-        x="28"
-        y="54"
-      >
-        T
-      </text>
-      <circle
-        className="graph-node-verse"
-        cx="100"
-        cy="50"
-        fill="var(--terracotta)"
-        r="20"
-        stroke="var(--terracotta)"
-        strokeWidth="1.5"
-      />
-      <text
-        fill="#ffffff"
-        fontFamily='"IBM Plex Sans", "Segoe UI", sans-serif'
-        fontSize="13"
-        fontWeight="600"
-        textAnchor="middle"
-        x="100"
-        y="55"
-      >
-        A
-      </text>
-      <rect
-        className="graph-node-surah"
-        fill="#2f6f86"
-        height="36"
-        rx="6"
-        stroke="#214f61"
-        strokeWidth="1.5"
-        width="40"
-        x="152"
-        y="32"
-      />
-      <text
-        fill="#ffffff"
-        fontFamily='"IBM Plex Sans", "Segoe UI", sans-serif'
-        fontSize="14"
-        fontWeight="600"
-        textAnchor="middle"
-        x="172"
-        y="54"
-      >
-        S
-      </text>
+      <path className="graph-edge" d="M48 50h28M124 50h28" fill="none" strokeWidth="1.5" />
+      <rect className="atlas-theme" height="32" rx="5" width="40" x="8" y="34" />
+      <g transform="translate(70 20) scale(.75)">
+        <path className="atlas-verse" d={KHATAM_PATH} />
+        <path className="atlas-verse-line" d={KHATAM_PATH} transform="translate(9 9) scale(.775)" />
+      </g>
+      <g className="atlas-rehal" transform="translate(84.4 34.5) scale(1.3)">
+        <path {...strokeProps} d="M12 8.2C10 5.8 7.2 5 4 5v5.2l8 4 8-4V5c-3.2 0-6 .8-8 3.2ZM12 8.2v6" />
+        <path {...strokeProps} d="m5.5 19 10.3-6M18.5 19 8.2 13" />
+      </g>
+      <rect className="atlas-surah" height="32" rx="16" width="40" x="152" y="34" />
     </svg>
   );
 }

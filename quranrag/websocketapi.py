@@ -47,7 +47,10 @@ class RateLimiter:
 async def lifespan(application):
     application.state.slots = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
     application.state.limiter = RateLimiter()
+    warm_up = None if missing_settings() else asyncio.create_task(asyncio.to_thread(preload))
     yield
+    if warm_up:
+        warm_up.cancel()
     graph_module = sys.modules.get("module.skill.retriever_graph")
     if graph_module:
         await graph_module.close_driver()
@@ -87,6 +90,16 @@ class Frontend(StaticFiles):
 def get_pipeline():
     from multi_agent import app
     return app
+
+
+def preload():
+    """Load slow modules and data before the first question needs them."""
+    try:
+        get_pipeline()
+        from module.lexical import indexes
+        indexes()
+    except Exception as exc:
+        logger.error("preload failed exception=%s", type(exc).__name__)
 
 
 def parse_message(raw):
@@ -138,7 +151,9 @@ async def ws_ask(ws: WebSocket):
         started = time.monotonic()
         try:
             async with asyncio.timeout(REQUEST_TIMEOUT):
-                async for chunk in get_pipeline().astream(
+                # The first import takes many seconds on a small server; keep it off the event loop.
+                pipeline = await asyncio.to_thread(get_pipeline)
+                async for chunk in pipeline.astream(
                     {"pertanyaan": data["pertanyaan"]}, stream_mode="updates",
                 ):
                     for agent, payload in chunk.items():

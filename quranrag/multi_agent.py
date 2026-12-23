@@ -2,10 +2,14 @@
 import asyncio
 import json
 import logging
-from config import MAX_CONTEXT_CHARS, MAX_CONTEXT_VERSES
+from config import MAX_CONTEXT_CHARS, MAX_CONTEXT_VERSES, RETRIEVAL_TOP_K
 from langgraph.graph import END, START, StateGraph
-from module.retrieval import (NO_SOURCES, collect_sources, graph_from_group,
-                              select_paths, validate_answer)
+from module.catalog import verse_texts
+from module.lexical import search_themes, search_verses
+from module.retrieval import (NO_SOURCES, collect_sources, format_candidates, graph_from_group,
+                              merge_candidates, parse_selection, select_paths, split_phrases,
+                              validate_answer)
+from module.skill.path_selection import get_selection_chain
 from module.skill.query_rewriting import get_extraction_chain
 from module.skill.reasoning import get_reasoning_chain
 from module.skill.retriever_embedding import search_vectorstore
@@ -13,6 +17,9 @@ from module.skill.retriever_graph import close_driver, retrieve_from_graph
 from module.state.state import GraphState
 
 logger = logging.getLogger(__name__)
+RESULTS_PER_PHRASE = 8
+MAX_THEME_CANDIDATES = 45
+VERSES_PER_PHRASE = 6
 
 
 async def STEP_1(state):
@@ -23,7 +30,20 @@ async def STEP_1(state):
 
 
 async def STEP_2(state):
-    paths = select_paths(await search_vectorstore(state["query_rewrite"]))
+    phrases = split_phrases(state["query_rewrite"], state["pertanyaan"])
+    results = await search_vectorstore(phrases, RESULTS_PER_PHRASE)
+    candidates = merge_candidates(
+        [select_paths(result) for result in results],
+        [search_themes(phrase, RESULTS_PER_PHRASE) for phrase in phrases],
+        [match for phrase in phrases for match in search_verses(phrase, VERSES_PER_PHRASE)],
+        MAX_THEME_CANDIDATES)
+    paths = []
+    if candidates:
+        reply = await get_selection_chain().ainvoke({
+            "pertanyaan": state["pertanyaan"], "limit": RETRIEVAL_TOP_K,
+            "kandidat": format_candidates(candidates, verse_texts())})
+        text = reply.content if isinstance(reply.content, str) else ""
+        paths = parse_selection(text, candidates, RETRIEVAL_TOP_K)
     return {"paths": paths, "thought": f"Ditemukan {len(paths)} jalur tema untuk ditelusuri."}
 
 
@@ -34,7 +54,7 @@ async def STEP_3(state):
 async def STEP_4(state):
     groups = []
     for path in state["paths"]:
-        verses = await retrieve_from_graph(path["themes"])
+        verses = await retrieve_from_graph(path["themes"], path["verse_ids"])
         groups.append({**path, "full_path": path["path"], "ayat_collection": verses})
     sources = collect_sources(groups, MAX_CONTEXT_VERSES, MAX_CONTEXT_CHARS)
     allowed = {source["id_surah_ayat"] for source in sources}

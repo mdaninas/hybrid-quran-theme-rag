@@ -25,10 +25,15 @@ def index_theme_paths(data):
 
 
 @lru_cache(maxsize=1)
-def source_catalog():
+def verse_texts():
     verses = json.loads((DATA_DIR / "READY" / "NODE_AYAT.json").read_text(encoding="utf-8"))
+    return {v["surah:ayat"]: v["ayat_bahasa_indonesia"] or "" for v in verses}
+
+
+@lru_cache(maxsize=1)
+def source_catalog():
     themes = json.loads((DATA_DIR / "tematik_.json").read_text(encoding="utf-8"))
-    valid_ids = {v["surah:ayat"] for v in verses}
+    valid_ids = verse_texts().keys()
     return {path: refs & valid_ids for path, refs in index_theme_paths(themes).items()}
 
 

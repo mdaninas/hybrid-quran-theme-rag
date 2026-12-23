@@ -50,8 +50,9 @@ def build_query(themes):
     """.strip()
 
 
-async def retrieve_from_graph(themes):
-    verse_ids = allowed_verse_ids(themes)
+async def retrieve_from_graph(themes, only=None):
+    """Verses of a theme path; `only` narrows them to verses matched by their own text."""
+    verse_ids = [ref for ref in allowed_verse_ids(themes) if only is None or ref in only]
     if not verse_ids:
         return []
     # Verse IDs come from the full source path; only graph matching uses the collapsed one.

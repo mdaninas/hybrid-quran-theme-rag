@@ -6,8 +6,9 @@ serta teks Arab dan terjemahan ayat sumber. Proyek skripsi Universitas Islam Ria
 
 ## Alur aplikasi
 
-1. LLM meringkas pertanyaan menjadi kata kunci, termasuk negasi yang relevan.
-2. Pinecone mengembalikan hingga lima jalur tematik; metadata rusak dan duplikat disaring.
+1. LLM mengubah pertanyaan menjadi beberapa frasa pencarian: topik inti dan sinonimnya.
+2. Kandidat jalur dikumpulkan dari Pinecone, nama tema, dan teks terjemahan ayat, lalu LLM
+   memilih hingga lima yang relevan. Jalur yang hanya cocok lewat teks ayat memakai ayat itu saja.
 3. Sistem menyiapkan penelusuran jalur tema.
 4. Neo4j dibaca memakai parameter, kedalaman jalur yang tepat, dan daftar ID ayat dari
    dataset lokal. Ayat dideduplikasi dan dipilih bergiliran antartema, dengan batas konteks.

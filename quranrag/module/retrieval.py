@@ -31,6 +31,58 @@ def select_paths(results):
     return paths
 
 
+def split_phrases(text, fallback, limit=6):
+    lines = (re.sub(r"^[\s\d.)*-]+", "", line).strip()[:100] for line in text.splitlines())
+    return list(dict.fromkeys(line for line in lines if line))[:limit] or [fallback]
+
+
+def merge_candidates(vector_lists, theme_lists, verse_matches, limit):
+    """Interleave the searches so no single phrase or method fills the list."""
+    candidates = {}
+
+    def add(path, score=None):
+        known = candidates.setdefault(path["path"], {**path, "score": score, "verse_ids": None,
+                                                     "matches": []})
+        if known["score"] is None:
+            known["score"] = score
+    ranked = [[(path, path["score"]) for path in paths] for paths in vector_lists]
+    ranked += [[({"themes": list(t), "path": " > ".join(t)}, None) for t in themes]
+               for themes in theme_lists]
+    for index in range(max(map(len, ranked), default=0)):
+        for paths in ranked:
+            if index < len(paths) and len(candidates) < limit:
+                add(*paths[index])
+    # Paths found only through a verse's text contribute just those verses.
+    for ref, themes in verse_matches:
+        path = " > ".join(themes)
+        known = candidates.setdefault(path, {"themes": list(themes), "path": path,
+                                             "score": None, "verse_ids": [], "matches": []})
+        if ref not in known["matches"]:
+            known["matches"].append(ref)
+            if known["verse_ids"] is not None:
+                known["verse_ids"].append(ref)
+    return list(candidates.values())
+
+
+def format_candidates(candidates, texts):
+    lines = []
+    for number, candidate in enumerate(candidates, 1):
+        line = f"{number}. {candidate['path']}"
+        if candidate["matches"]:
+            line += " | ayat: " + " / ".join(texts[ref][:200] for ref in candidate["matches"][:2])
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def parse_selection(text, candidates, limit):
+    """Chosen candidates in order; an unreadable reply keeps the best-ranked ones."""
+    numbers = [int(n) for n in re.findall(r"\d+", text)]
+    if not numbers:
+        return candidates[:limit]
+    chosen = dict.fromkeys(n for n in numbers if 1 <= n <= len(candidates))
+    return [candidates[n - 1] for n in chosen][:limit]
+
+
 def collect_sources(groups, max_verses, max_chars):
     """Round-robin paths for coverage; deduplicate without truncating verse text."""
     sources = {}

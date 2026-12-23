@@ -125,7 +125,8 @@ def test_pipeline_streams_five_steps_and_preserves_sources(monkeypatch):
     import multi_agent
     doc = SimpleNamespace(metadata={"path": "A > B", "root": "A", "leaf": "B"})
     monkeypatch.setattr(multi_agent, "get_extraction_chain", lambda: SimpleNamespace(ainvoke=AsyncMock(return_value=SimpleNamespace(content="SABAR"))))
-    monkeypatch.setattr(multi_agent, "search_vectorstore", AsyncMock(return_value=[(doc, 0.8)]))
+    monkeypatch.setattr(multi_agent, "search_vectorstore", AsyncMock(return_value=[[(doc, 0.8)]]))
+    monkeypatch.setattr(multi_agent, "get_selection_chain", lambda: SimpleNamespace(ainvoke=AsyncMock(return_value=SimpleNamespace(content="1"))))
     monkeypatch.setattr(multi_agent, "retrieve_from_graph", AsyncMock(return_value=[verse()]))
     monkeypatch.setattr(multi_agent, "get_reasoning_chain", lambda: SimpleNamespace(ainvoke=AsyncMock(return_value=SimpleNamespace(content="Contoh [QS. 2:153](verse:2:153)."))))
     async def run():

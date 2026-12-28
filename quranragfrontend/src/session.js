@@ -39,8 +39,7 @@ export function normalizeEvidence(value) {
   };
 }
 
-export function readMessages() {
-  const saved = readStorage(SESSION_KEY, []);
+export function normalizeMessages(saved) {
   if (!Array.isArray(saved)) return [];
   const ids = new Set();
   return saved.filter((m) => {
@@ -49,6 +48,10 @@ export function readMessages() {
     ids.add(m.id);
     return true;
   }).slice(-MAX_SAVED_MESSAGES).map((m) => ({ ...m, evidence: normalizeEvidence(m.evidence) }));
+}
+
+export function readMessages() {
+  return normalizeMessages(readStorage(SESSION_KEY, []));
 }
 
 export function saveEvidence(evidence) {

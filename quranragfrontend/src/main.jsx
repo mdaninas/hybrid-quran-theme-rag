@@ -1,3 +1,5 @@
+import "@fontsource-variable/geist";
+import "@fontsource/amiri-quran";
 import { createRoot } from 'react-dom/client'
 import "./App.css"
 import App from './App.jsx'

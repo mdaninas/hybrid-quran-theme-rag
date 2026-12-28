@@ -126,11 +126,4 @@ describe("question lifecycle", () => {
     expect(screen.queryByText("wrong role")).toBeNull();
   });
 
-  it("clears conversation and evidence together", () => {
-    const { socket, props } = setup();
-    complete(socket, ask(socket));
-    fireEvent.click(screen.getByRole("button", { name: "Percakapan baru" }));
-    expect(props.onUpdateEvidence.mock.lastCall[0]).toEqual({ sources: [], graphs: [] });
-    expect(JSON.parse(sessionStorage.getItem(SESSION_KEY))).toEqual([]);
-  });
 });

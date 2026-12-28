@@ -15,5 +15,5 @@ def get_selection_chain():
          "{limit} nomor. Jika tidak ada yang relevan, jawab 0."),
         ("human", "Pertanyaan:\n{pertanyaan}\n\nKandidat:\n{kandidat}"),
     ])
-    return prompt | ChatOpenAI(model=LLM_MODEL, temperature=0, timeout=30, max_retries=1,
-                              max_tokens=60)
+    return prompt | ChatOpenAI(model=LLM_MODEL, reasoning_effort="none", temperature=0,
+                              timeout=30, max_retries=1, max_tokens=60)

@@ -32,7 +32,7 @@ RETRIEVAL_TOP_K = integer_setting("RETRIEVAL_TOP_K", 5, 1, 10)
 MAX_VERSES_PER_PATH = integer_setting("MAX_VERSES_PER_PATH", 25, 1, 100)
 MAX_CONTEXT_VERSES = integer_setting("MAX_CONTEXT_VERSES", 60, 1, 200)
 MAX_CONTEXT_CHARS = integer_setting("MAX_CONTEXT_CHARS", 30000, 1000, 100000)
-LLM_MODEL = os.getenv("LLM_MODEL") or "gpt-4o-mini-2024-07-18"
+LLM_MODEL = os.getenv("LLM_MODEL") or "gpt-6-luna"
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL") or "text-embedding-ada-002"
 
 

@@ -18,5 +18,5 @@ def get_reasoning_chain():
          "Jangan menyatakan jumlah referensi tetap atau menganggap skor sebagai kepastian."),
         ("human", "Pertanyaan:\n{pertanyaan}\n\nData sumber JSON:\n{retrieval}"),
     ])
-    return prompt | ChatOpenAI(model=LLM_MODEL, temperature=0, timeout=60, max_retries=1,
-                              max_tokens=2200)
+    return prompt | ChatOpenAI(model=LLM_MODEL, reasoning_effort="none", temperature=0,
+                              timeout=60, max_retries=1, max_tokens=2200)

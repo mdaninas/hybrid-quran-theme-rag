@@ -14,6 +14,8 @@ services:
         value: https://hybrid-rag-quran.nasution.online
       - key: EMBEDDING_MODEL
         value: text-embedding-ada-002
+      - key: LLM_MODEL
+        value: gpt-6-luna
       - key: NEO4J_LOKAL_URI
         sync: false
       - key: NEO4J_LOKAL_USER

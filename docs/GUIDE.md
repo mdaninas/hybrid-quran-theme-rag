@@ -40,7 +40,7 @@ Always check the source before citing.
 
 | Service | Use |
 | --- | --- |
-| OpenAI | `text-embedding-ada-002` for embeddings; `gpt-4o-mini-2024-07-18` by default for the LLM steps |
+| OpenAI | `text-embedding-ada-002` for embeddings; `gpt-6-luna` by default for the LLM steps |
 | Pinecone | Index `quran-tematik` with one vector per theme path |
 | Neo4j Aura | Graph of themes, verses, and surahs |
 | Render | Hosts the frontend and backend as one Docker service |
@@ -155,8 +155,8 @@ Security notes:
 | Final context | 60 unique verses / 30,000 JSON characters |
 
 Stopping a request or losing the connection cancels the server task. The frontend reconnects
-with a delay that grows to 15 seconds. Resending needs the retry button, so a paid question is
-never repeated silently. A 150-second frontend timeout is the backstop if the server is silent.
+with a delay that grows to 15 seconds and resends an unanswered question once; after that, resending
+needs the retry button. A 150-second frontend timeout is the backstop if the server is silent.
 
 ## Dataset and ingestion
 

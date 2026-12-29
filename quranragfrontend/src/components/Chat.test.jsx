@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Chat from "./Chat";
-import { SESSION_KEY } from "../constants";
 
 class FakeSocket {
   static OPEN = 1;
@@ -19,7 +18,7 @@ function evidence(ref = "2:153") {
 }
 
 function setup() {
-  const props = { onConnectionChange: vi.fn(), onOpenSources: vi.fn(), onUpdateEvidence: vi.fn(), onSelectVerse: vi.fn(), profile: { name: "Tamu" } };
+  const props = { conversation: { id: "uji", messages: [] }, onMessagesChange: vi.fn(() => true), onConnectionChange: vi.fn(), onOpenSources: vi.fn(), onUpdateEvidence: vi.fn(), onSelectVerse: vi.fn(), profile: { name: "Tamu" } };
   render(<Chat {...props} />);
   const socket = FakeSocket.instances.at(-1);
   act(() => socket.open());
@@ -94,6 +93,7 @@ describe("question lifecycle", () => {
     act(() => next.open());
     fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
     expect(JSON.parse(next.send.mock.lastCall[0]).pertanyaan).toBe("Sabar");
+    expect(screen.getAllByText("Sabar")).toHaveLength(1);
     vi.useRealTimers();
   });
 
@@ -158,10 +158,13 @@ describe("question lifecycle", () => {
     expect(socket.send).not.toHaveBeenCalled();
   });
 
-  it("ignores corrupt session entries", () => {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify([null, { id: 12 }, { id: "x", text: "wrong role", role: "bad" }]));
-    setup();
-    expect(screen.queryByText("wrong role")).toBeNull();
+  it("shows web links and images from an answer as plain text", () => {
+    const { socket } = setup();
+    const id = ask(socket);
+    act(() => socket.message({ type: "step", agent: "STEP5", request_id: id, payload: { jawaban_final: "Lihat [situs](https://example.com) ![x](https://example.com/x.png)" } }));
+    expect(screen.getByText("situs").tagName).toBe("SPAN");
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("img", { name: "x" })).toBeNull();
   });
 
 });

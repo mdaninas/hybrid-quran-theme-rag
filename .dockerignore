@@ -5,6 +5,7 @@
 !quranrag/module/**
 !quranrag/process/tematik_.json
 !quranrag/process/READY/NODE_AYAT.json
+!quranrag/process/READY/NODE_SURAH.json
 !quranragfrontend/package.json
 !quranragfrontend/package-lock.json
 !quranragfrontend/index.html

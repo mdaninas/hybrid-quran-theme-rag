@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { MAX_QUESTION_LENGTH, MAX_SAVED_MESSAGES, SESSION_KEY, WS_URL } from "../constants";
+import { MAX_QUESTION_LENGTH, MAX_SAVED_MESSAGES, WS_URL } from "../constants";
 import { scrollBehavior } from "../motion";
-import { emptyEvidence, normalizeEvidence, readMessages, saveEvidence, writeStorage } from "../session";
+import { emptyEvidence, normalizeEvidence, saveEvidence } from "../session";
 import { themeSentence } from "../labels";
 import { useCopy } from "../useCopy";
 import { ArrowIcon, BookIcon, CheckIcon, CopyIcon, Logo, MapIcon, SendIcon } from "./Icons";
@@ -32,7 +32,8 @@ const CitationContext = createContext(null);
 /** Defined once, so selecting a verse restyles the citation without replacing it and losing focus. */
 function AnswerLink({ href, children }) {
   const { evidence, onSelectVerse, selectedVerseId } = useContext(CitationContext);
-  if (!href?.startsWith("verse:")) return <a href={href} rel="noopener noreferrer" target="_blank">{children}</a>;
+  // Answers may only cite source verses; any other address was not in the data.
+  if (!href?.startsWith("verse:")) return <span>{children}</span>;
   const verseId = href.slice(6);
   if (!evidence.sources.some((source) => source.id_surah_ayat === verseId)) return <span>{children}</span>;
   return <button className={`verse-citation${selectedVerseId === verseId ? " verse-citation-active" : ""}`}
@@ -45,7 +46,7 @@ function AssistantMessage({ message, selectedVerseId, onOpenSources, onSelectVer
   const citation = useMemo(() => ({ evidence: message.evidence, onSelectVerse, selectedVerseId }), [message.evidence, onSelectVerse, selectedVerseId]);
   return <div className="assistant-message-body">
     <CitationContext.Provider value={citation}>
-      <ReactMarkdown components={answerComponents} remarkPlugins={[remarkGfm]}
+      <ReactMarkdown components={answerComponents} disallowedElements={["img"]} remarkPlugins={[remarkGfm]}
         urlTransform={(url) => /^verse:\d{1,3}:\d{1,3}$/.test(url) ? url : defaultUrlTransform(url)}>
         {message.text}
       </ReactMarkdown>
@@ -61,8 +62,8 @@ function AssistantMessage({ message, selectedVerseId, onOpenSources, onSelectVer
 }
 
 export default function Chat({ conversation, firstQuestion = "", onBusyChange, onConnectionChange, onMessagesChange, onOpenSources, onUpdateEvidence, onSelectVerse, profile, selectedVerseId }) {
-  const [messages, setMessages] = useState(() => conversation?.messages ?? readMessages());
-  const [conversationId, setConversationId] = useState(conversation?.id);
+  const [messages, setMessages] = useState(() => conversation.messages);
+  const [conversationId, setConversationId] = useState(conversation.id);
   const [input, setInput] = useState(firstQuestion);
   const [processing, setProcessing] = useState(false);
   const [activeStep, setActiveStep] = useState(null);
@@ -71,7 +72,7 @@ export default function Chat({ conversation, firstQuestion = "", onBusyChange, o
   const [error, setError] = useState("");
   const [storageError, setStorageError] = useState(false);
   // Opening another conversation swaps the messages without dropping the connection.
-  if (conversation && conversation.id !== conversationId) {
+  if (conversation.id !== conversationId) {
     setConversationId(conversation.id); setMessages(conversation.messages); setError(""); setInput("");
   }
   const wsRef = useRef(null);
@@ -107,8 +108,7 @@ export default function Chat({ conversation, firstQuestion = "", onBusyChange, o
   }, [finish]);
 
   useEffect(() => {
-    const saved = messages.slice(-MAX_SAVED_MESSAGES);
-    setStorageError(!(onMessagesChange ? onMessagesChange(conversationId, saved) : writeStorage(SESSION_KEY, saved)));
+    setStorageError(!onMessagesChange(conversationId, messages.slice(-MAX_SAVED_MESSAGES)));
   }, [messages, conversationId, onMessagesChange]);
 
   useEffect(() => {
@@ -219,7 +219,12 @@ export default function Chat({ conversation, firstQuestion = "", onBusyChange, o
     // Keep the question available for retry if the connection fails.
     try { submit(socket, active); }
     catch { finish("Pertanyaan gagal dikirim. Silakan coba lagi."); return; }
-    setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text, evidence: emptyEvidence() }].slice(-MAX_SAVED_MESSAGES));
+    setMessages((current) => {
+      // Asking again after a failure reuses the unanswered question already on screen.
+      const last = current.at(-1);
+      if (last?.role === "user" && last.text === text) return current;
+      return [...current, { id: crypto.randomUUID(), role: "user", text, evidence: emptyEvidence() }].slice(-MAX_SAVED_MESSAGES);
+    });
     setInput("");
     callbacks.current.onUpdateEvidence(emptyEvidence());
     saveEvidence(emptyEvidence());

@@ -29,7 +29,7 @@ This is an undergraduate thesis project at Universitas Islam Riau.
    replaced by a fallback message.
 
 The backend streams steps, verses, and graph data over WebSocket, and the browser draws the
-map with vis-network. **Neo4j credentials are never sent to the browser.** The map and the
+map as SVG. **Neo4j credentials are never sent to the browser.** The map and the
 answer use the same set of verses, and each answer keeps its own sources.
 
 Citation validation checks verse IDs and link labels only. It does not check quoted text, prove
@@ -49,8 +49,9 @@ Always check the source before citing.
 
 - Python **3.12** for the provided lockfiles, and Node **24 LTS** for the frontend and tests.
 - Neo4j, a populated Pinecone index, and an OpenAI API key for real searches.
-- `quranrag/process/tematik_.json` and `quranrag/process/READY/NODE_AYAT.json` at runtime.
-  They power the word search and keep branches with identical theme names apart.
+- `quranrag/process/tematik_.json`, `READY/NODE_AYAT.json`, and `READY/NODE_SURAH.json` at runtime.
+  They power the word search, keep branches with identical theme names apart, and replace Neo4j
+  when it is unavailable.
 
 ## Installation
 
@@ -59,7 +60,7 @@ Run from the repository root. PowerShell example with uv:
 ```powershell
 uv venv .venv --python 3.12
 uv pip sync --python .venv/Scripts/python.exe quranrag/requirements-dev.lock
-Copy-Item quranrag/env.example quranrag/.env
+Copy-Item quranrag/.env.example quranrag/.env
 npm --prefix quranragfrontend ci
 ```
 
@@ -100,9 +101,10 @@ npm --prefix quranragfrontend run dev
 ```
 
 Open http://127.0.0.1:5173. Vite uses the fixed port 5173 and proxies `/ws` to the backend.
-Guest mode and nicknames are **local profiles, not authentication**. History is limited to 40
-messages per tab session, and the remember-me option stores only the profile. Questions and
-context are sent to external services for embedding and answering.
+Guest mode and nicknames are **local profiles, not authentication**. The browser keeps up to 30
+conversations of 40 messages each. Guest history lasts until the tab is closed; the remember-me
+option keeps the profile and history on the device until logout. Questions and context
+are sent to external services for embedding and answering.
 
 To ask one question in the terminal:
 
@@ -111,8 +113,10 @@ To ask one question in the terminal:
 ```
 
 `GET /health` returns `configured`, or HTTP 503 `not_configured` with the names of the missing
-variables. It **does not test the external services**. The backend can run without API keys to
-check the interface and error handling.
+variables. It **does not test the external services**. `GET /health/database` checks Neo4j at most once
+a minute and returns `available`, or HTTP 503 `unavailable`; point an uptime monitor there. Do not use
+it as the host's health check, because restarting the service cannot fix the database. The backend can run
+without API keys to check the interface and error handling.
 
 ## Deployment
 
@@ -136,8 +140,12 @@ Security notes:
 - **The site has no login.** Every visitor uses the owner's OpenAI balance, so set a usage limit
   on the OpenAI account.
 - The origin check restricts browsers only; other clients can send their own Origin header.
-- The rate limiter lives in memory per process. Visitors behind the same proxy share one limit
-  unless `FORWARDED_ALLOW_IPS` lists the trusted proxy IPs.
+- The rate limiter lives in memory per process. Behind a proxy, `CLIENT_IP_HEADER` names the header
+  with the visitor address; without it all visitors share one limit. On Render it defaults to
+  `CF-Connecting-IP`. Set it only if the proxy always overwrites that header.
+- Responses carry a Content Security Policy and other security headers, and the FastAPI `/docs`
+  pages are turned off. A new external script, font, or image host must be added to the policy in
+  `websocketapi.py`.
 - Use a read-only Neo4j account at runtime where possible. Parameterized queries and read
   routing do not replace database permissions.
 
@@ -156,7 +164,18 @@ Security notes:
 
 Stopping a request or losing the connection cancels the server task. The frontend reconnects
 with a delay that grows to 15 seconds and resends an unanswered question once; after that, resending
-needs the retry button. A 150-second frontend timeout is the backstop if the server is silent.
+needs the retry button. If a service fails, the pipeline continues where it can:
+
+| Failure | Behaviour |
+| --- | --- |
+| Query rewriting | Uses the topic words of the question |
+| Pinecone or embeddings | Word search only |
+| Theme selection | Uses the best-ranked candidates |
+| Neo4j | Verses come from the bundled dataset, and the progress text says so |
+| Answering LLM | The question fails with an error and a retry button |
+
+An answer cut off at the length limit says so. A 150-second frontend timeout is the
+backstop if the server is silent.
 
 ## Dataset and ingestion
 
@@ -193,6 +212,7 @@ Notebook dependencies are not part of the runtime lockfile.
 ## Tests and dependency audit
 
 ```powershell
+python -m ruff check quranrag
 python -m pytest -q
 npm --prefix quranragfrontend run lint
 npm --prefix quranragfrontend test
@@ -208,7 +228,7 @@ push and pull request.
 The lockfiles are compiled for Python 3.12. Update them deliberately, then rerun the tests:
 
 ```powershell
-uv pip compile quranrag/requirement.txt --python-version 3.12 -o quranrag/requirements.lock --no-annotate
+uv pip compile quranrag/requirements.txt --python-version 3.12 -o quranrag/requirements.lock --no-annotate
 uv pip compile quranrag/requirements-dev.txt --python-version 3.12 -o quranrag/requirements-dev.lock --no-annotate
 ```
 

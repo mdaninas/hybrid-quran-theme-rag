@@ -148,9 +148,24 @@ def graph_from_group(group, allowed_ids):
             "nodes": list(nodes.values()), "edges": list(edges.values())}
 
 
-def validate_answer(text, sources):
+def unverified_range(text, allowed):
+    """Whether a range such as 2:153-157 includes a verse that is not a source."""
+    for surah, first, last_surah, last in re.findall(
+            r"\b(\d{1,3}):(\d{1,3})[-–—](?:(\d{1,3}):)?(\d{1,3})\b(?!:)", text):
+        if last_surah in ("", surah) and any(
+                f"{surah}:{ayah}" not in allowed for ayah in range(int(first), int(last) + 1)):
+            return True
+    return False
+
+
+def validate_answer(text, sources, cut=False):
+    if cut:
+        # Drop a citation left half-written at the length limit.
+        text = re.sub(r"\[[^\]\n]*(?:\](?:\([^)\n]*)?)?$", "", text)
     # The model often drops the "verse:" scheme; restore it, then validate as usual.
     text = re.sub(r"\]\((\d{1,3}:\d{1,3})\)", r"](verse:\1)", text)
+    # Sources contain no web addresses, so any other link is invented; keep only its label.
+    text = re.sub(r"!?\[([^\]\n]*)\]\((?!verse:)[^)\n]*\)", r"\1", text)
     allowed = {v["id_surah_ayat"] for v in sources}
     references = set(re.findall(r"\b(\d{1,3}:\d{1,3})\b", text))
     linked = set(re.findall(r"\]\(verse:(\d{1,3}:\d{1,3})\)", text))
@@ -159,7 +174,9 @@ def validate_answer(text, sources):
         all(ref == target for ref in re.findall(r"\b\d{1,3}:\d{1,3}\b", label))
         for label, target in re.findall(pattern, text)
     )
-    if text.strip() and linked and references <= allowed and links_consistent:
+    # Link labels are rewritten below, so ranges only matter in the text around them.
+    ranges_verified = not unverified_range(re.sub(pattern, r"\2", text), allowed)
+    if text.strip() and linked and references <= allowed and links_consistent and ranges_verified:
         by_id = {s["id_surah_ayat"]: s for s in sources}
         # Display the source's actual surah name, never an unverified model-generated name.
         text = re.sub(pattern, lambda m: f"[QS. {by_id[m[2]]['surah']} {m[2]}](verse:{m[2]})", text)

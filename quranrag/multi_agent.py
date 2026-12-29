@@ -5,7 +5,7 @@ import logging
 from config import MAX_CONTEXT_CHARS, MAX_CONTEXT_VERSES, MAX_QUESTION_LENGTH, RETRIEVAL_TOP_K
 from langgraph.graph import END, START, StateGraph
 from module.catalog import verse_texts
-from module.lexical import search_themes, search_verses
+from module.lexical import keywords, search_themes, search_verses
 from module.retrieval import (NO_SOURCES, collect_sources, format_candidates, graph_from_group,
                               merge_candidates, parse_selection, select_paths, split_phrases,
                               validate_answer)
@@ -13,13 +13,14 @@ from module.skill.path_selection import get_selection_chain
 from module.skill.query_rewriting import get_extraction_chain
 from module.skill.reasoning import get_reasoning_chain
 from module.skill.retriever_embedding import search_vectorstore
-from module.skill.retriever_graph import close_driver, retrieve_from_graph
+from module.skill.retriever_graph import close_driver, retrieve_from_graph, retrieve_from_local
 from module.state.state import GraphState
 
 logger = logging.getLogger(__name__)
 RESULTS_PER_PHRASE = 8
 MAX_THEME_CANDIDATES = 45
 VERSES_PER_PHRASE = 6
+TRUNCATED = "\n\n*Jawaban ini terpotong karena terlalu panjang. Coba pertanyaan yang lebih spesifik.*"
 
 
 def text_of(response):
@@ -27,15 +28,39 @@ def text_of(response):
     return response.content if isinstance(response.content, str) else ""
 
 
+def was_cut(response):
+    return (getattr(response, "response_metadata", None) or {}).get("finish_reason") == "length"
+
+
+async def attempt(name, call, fallback):
+    """Optional steps must not fail the question; only the exception type is logged."""
+    try:
+        return await call
+    except Exception as exc:
+        logger.warning("%s unavailable, continuing without it exception=%s", name, type(exc).__name__)
+        return fallback
+
+
+async def rewrite(question):
+    return text_of(await get_extraction_chain().ainvoke({"pertanyaan": question})).strip()[:500]
+
+
+async def select(question, candidates):
+    return text_of(await get_selection_chain().ainvoke({
+        "pertanyaan": question, "limit": RETRIEVAL_TOP_K,
+        "kandidat": format_candidates(candidates, verse_texts())}))
+
+
 async def STEP_1(state):
-    response = await get_extraction_chain().ainvoke({"pertanyaan": state["pertanyaan"]})
-    return {"query_rewrite": text_of(response).strip()[:500] or state["pertanyaan"],
+    question = state["pertanyaan"]
+    phrases = await attempt("query rewriting", rewrite(question), "")
+    return {"query_rewrite": phrases or keywords(question) or question,
             "thought": "Mencari jalur tema yang sesuai dengan pertanyaan."}
 
 
 async def STEP_2(state):
     phrases = split_phrases(state["query_rewrite"], state["pertanyaan"])
-    results = await search_vectorstore(phrases, RESULTS_PER_PHRASE)
+    results = await attempt("vector search", search_vectorstore(phrases, RESULTS_PER_PHRASE), [])
     candidates = merge_candidates(
         [select_paths(result) for result in results],
         [search_themes(phrase, RESULTS_PER_PHRASE) for phrase in phrases],
@@ -43,10 +68,8 @@ async def STEP_2(state):
         MAX_THEME_CANDIDATES)
     paths = []
     if candidates:
-        reply = await get_selection_chain().ainvoke({
-            "pertanyaan": state["pertanyaan"], "limit": RETRIEVAL_TOP_K,
-            "kandidat": format_candidates(candidates, verse_texts())})
-        paths = parse_selection(text_of(reply), candidates, RETRIEVAL_TOP_K)
+        reply = await attempt("path selection", select(state["pertanyaan"], candidates), "")
+        paths = parse_selection(reply, candidates, RETRIEVAL_TOP_K)
     return {"paths": paths, "thought": f"Ditemukan {len(paths)} jalur tema untuk ditelusuri."}
 
 
@@ -55,15 +78,24 @@ async def STEP_3(state):
 
 
 async def STEP_4(state):
-    groups = []
+    groups, graph_available = [], True
     for path in state["paths"]:
-        verses = await retrieve_from_graph(path["themes"], path["verse_ids"])
+        wanted = path["themes"], path["verse_ids"]
+        verses = None
+        if graph_available:
+            verses = await attempt("graph database", retrieve_from_graph(*wanted), None)
+        if verses is None:
+            # Do not wait for the same connection failure again on every path.
+            graph_available = False
+            verses = retrieve_from_local(*wanted)
         groups.append({**path, "full_path": path["path"], "ayat_collection": verses})
     sources = collect_sources(groups, MAX_CONTEXT_VERSES, MAX_CONTEXT_CHARS)
     allowed = {source["id_surah_ayat"] for source in sources}
     graphs = [graph_from_group(group, allowed) for group in groups]
-    return {"sources": sources, "graphs": graphs,
-            "thought": f"Menggunakan {len(sources)} ayat unik sebagai sumber jawaban."}
+    thought = f"Menggunakan {len(sources)} ayat unik sebagai sumber jawaban."
+    if not graph_available:
+        thought += " Database graf sedang tidak tersedia, jadi ayat diambil dari data lokal."
+    return {"sources": sources, "graphs": graphs, "thought": thought}
 
 
 async def STEP_5(state):
@@ -73,7 +105,10 @@ async def STEP_5(state):
     result = await get_reasoning_chain().ainvoke({
         "pertanyaan": state["pertanyaan"], "retrieval": json.dumps(sources, ensure_ascii=False),
     })
-    answer, status = validate_answer(text_of(result), sources)
+    cut = was_cut(result)
+    answer, status = validate_answer(text_of(result), sources, cut)
+    if cut and status == "validated":
+        answer += TRUNCATED
     if status == "fallback":
         logger.warning("Generated answer failed source citation validation")
     return {"jawaban_final": answer, "citation_status": status, "thought": "Jawaban selesai."}

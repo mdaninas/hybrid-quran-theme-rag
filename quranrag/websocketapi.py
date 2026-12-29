@@ -1,5 +1,6 @@
 """WebSocket transport with input validation, cancellation, and resource limits."""
 import asyncio
+import importlib
 import json
 import logging
 import re
@@ -13,14 +14,42 @@ from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import MutableHeaders
 from starlette.websockets import WebSocketDisconnect
 
-from config import (ALLOWED_ORIGINS, MAX_CONCURRENT_REQUESTS, MAX_FRAME_BYTES,
-                    MAX_QUESTION_LENGTH, REQUEST_TIMEOUT, REQUESTS_PER_MINUTE,
+from config import (ALLOWED_ORIGINS, CLIENT_IP_HEADER, MAX_CONCURRENT_REQUESTS,
+                    MAX_FRAME_BYTES, MAX_QUESTION_LENGTH, REQUEST_TIMEOUT, REQUESTS_PER_MINUTE,
                     STATIC_DIR, missing_settings)
 
 logger = logging.getLogger(__name__)
 PUBLIC_FIELDS = {"thought", "sources", "graphs", "jawaban_final", "citation_status"}
+
+DATABASE_CHECK_SECONDS = 60
+SECURITY_HEADERS = {
+    # Older Safari versions do not count WebSockets as 'self', so they are listed explicitly.
+    "Content-Security-Policy": "; ".join((
+        "default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
+        "font-src 'self' data:", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
+        "frame-ancestors 'none'",
+        " ".join(("connect-src 'self'", *(o.replace("http", "ws", 1) for o in ALLOWED_ORIGINS))))),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Strict-Transport-Security": "max-age=31536000",
+}
+
+
+class SecurityHeaders:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message).update(SECURITY_HEADERS)
+            await send(message)
+        await self.app(scope, receive, send_with_headers if scope["type"] == "http" else send)
 
 
 class RateLimiter:
@@ -47,6 +76,8 @@ class RateLimiter:
 async def lifespan(application):
     application.state.slots = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
     application.state.limiter = RateLimiter()
+    application.state.database_lock = asyncio.Lock()
+    application.state.database_check = None
     warm_up = None if missing_settings() else asyncio.create_task(asyncio.to_thread(preload))
     yield
     if warm_up:
@@ -56,9 +87,11 @@ async def lifespan(application):
         await graph_module.close_driver()
 
 
-api = FastAPI(title="Qur'an Thematic RAG", version="1.0.0", lifespan=lifespan)
+api = FastAPI(title="Qur'an Thematic RAG", version="1.0.0", lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)
 api.add_middleware(CORSMiddleware, allow_origins=list(ALLOWED_ORIGINS),
                    allow_methods=["GET"], allow_headers=[])
+api.add_middleware(SecurityHeaders)
 
 
 @api.get("/health")
@@ -69,6 +102,31 @@ def health():
          "services_checked": False}, status_code=503 if missing else 200,
         headers={"Cache-Control": "no-store"},
     )
+
+
+async def database_available():
+    """Neo4j status, checked at most once a minute however often it is requested."""
+    state = api.state
+    async with state.database_lock:
+        if state.database_check is None or time.monotonic() - state.database_check[0] > DATABASE_CHECK_SECONDS:
+            try:
+                async with asyncio.timeout(20):
+                    graph = await asyncio.to_thread(importlib.import_module, "module.skill.retriever_graph")
+                    await graph.read("RETURN 1 AS ok")
+                available = True
+            except Exception as exc:
+                logger.warning("database check failed exception=%s", type(exc).__name__)
+                available = False
+            state.database_check = time.monotonic(), available
+        return state.database_check[1]
+
+
+# Separate from /health: hosts restart the service when that fails, which cannot fix a database.
+@api.get("/health/database")
+async def database_health():
+    available = not missing_settings() and await database_available()
+    return JSONResponse({"status": "available" if available else "unavailable"},
+                        status_code=200 if available else 503, headers={"Cache-Control": "no-store"})
 
 
 class Frontend(StaticFiles):
@@ -126,6 +184,12 @@ def parse_message(raw):
     if len(question.strip()) > MAX_QUESTION_LENGTH:
         raise ValueError(f"Pertanyaan maksimal {MAX_QUESTION_LENGTH} karakter.")
     return {"type": "ask", "request_id": request_id, "pertanyaan": question.strip()}
+
+
+def client_address(ws):
+    """Visitor address for the rate limit; behind a proxy the socket only shows the proxy."""
+    forwarded = ws.headers.get(CLIENT_IP_HEADER, "").strip() if CLIENT_IP_HEADER else ""
+    return forwarded or (ws.client.host if ws.client else "unknown")
 
 
 @api.websocket("/ws/ask")
@@ -197,8 +261,7 @@ async def ws_ask(ws: WebSocket):
             if running and not running.done():
                 await error("Tunggu pertanyaan sebelumnya selesai.", request_id, "busy")
                 continue
-            client = ws.client.host if ws.client else "unknown"
-            if not ws.app.state.limiter.allow(client):
+            if not ws.app.state.limiter.allow(client_address(ws)):
                 await error("Terlalu banyak pertanyaan. Coba lagi dalam satu menit.", request_id, "rate_limited")
                 continue
             if ws.app.state.slots.locked():

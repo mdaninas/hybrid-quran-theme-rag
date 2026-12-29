@@ -23,6 +23,10 @@ ALLOWED_ORIGINS = tuple(value.strip().rstrip("/") for value in (
 ).split(",") if value.strip())
 # Optional: built frontend to serve from the backend, so one service is enough.
 STATIC_DIR = os.getenv("STATIC_DIR", "").strip()
+# Header holding the visitor address. Set it only behind a proxy that always overwrites it.
+# Render sets RENDER itself and serves every request through Cloudflare.
+CLIENT_IP_HEADER = os.getenv("CLIENT_IP_HEADER", "").strip() or (
+    "CF-Connecting-IP" if os.getenv("RENDER") else "")
 MAX_QUESTION_LENGTH = 2000
 MAX_FRAME_BYTES = 16384
 REQUEST_TIMEOUT = integer_setting("REQUEST_TIMEOUT_SECONDS", 120, 1, 120)

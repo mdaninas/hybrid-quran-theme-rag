@@ -1,8 +1,8 @@
 """Bounded, parameterized reads; database credentials stay on the server."""
 import os
-from neo4j import AsyncGraphDatabase, Query, READ_ACCESS
+from neo4j import AsyncGraphDatabase, READ_ACCESS, unit_of_work
 from config import MAX_VERSES_PER_PATH
-from module.catalog import allowed_verse_ids
+from module.catalog import allowed_verse_ids, verses
 
 _driver = None
 
@@ -14,7 +14,9 @@ def get_driver():
             os.environ["NEO4J_LOKAL_URI"],
             auth=(os.environ["NEO4J_LOKAL_USER"], os.environ["NEO4J_LOKAL_PASSWORD"]),
             connection_timeout=10, connection_acquisition_timeout=10,
-            max_transaction_retry_time=10, max_connection_pool_size=10,
+            max_transaction_retry_time=5, max_connection_pool_size=10,
+            # Hosted databases drop idle connections; test one before reusing it.
+            liveness_check_timeout=30,
         )
     return _driver
 
@@ -50,19 +52,34 @@ def build_query(themes):
     """.strip()
 
 
+def path_verse_ids(themes, only=None):
+    """Verse IDs of a theme path; `only` narrows them to verses matched by their own text."""
+    return [ref for ref in allowed_verse_ids(themes) if only is None or ref in only]
+
+
+def retrieve_from_local(themes, only=None):
+    """Same verses from the bundled dataset, for when the graph database is unavailable."""
+    return [dict(verses()[ref]) for ref in path_verse_ids(themes, only)[:MAX_VERSES_PER_PATH]]
+
+
+async def read(query, parameters=None):
+    """Run a read query; the driver retries dropped connections and transient errors."""
+    @unit_of_work(timeout=20)
+    async def work(transaction):
+        return await (await transaction.run(query, parameters)).data()
+    async with get_driver().session(
+        database=os.getenv("NEO4J_DATABASE") or "neo4j", default_access_mode=READ_ACCESS,
+    ) as session:
+        return await session.execute_read(work)
+
+
 async def retrieve_from_graph(themes, only=None):
-    """Verses of a theme path; `only` narrows them to verses matched by their own text."""
-    verse_ids = [ref for ref in allowed_verse_ids(themes) if only is None or ref in only]
+    verse_ids = path_verse_ids(themes, only)
     if not verse_ids:
         return []
     # Verse IDs come from the full source path; only graph matching uses the collapsed one.
     themes = graph_themes(themes)
-    query = Query(build_query(themes), timeout=20)
-    async with get_driver().session(
-        database=os.getenv("NEO4J_DATABASE") or "neo4j", default_access_mode=READ_ACCESS,
-    ) as session:
-        result = await session.run(query, {
-            "root": themes[0], "leaf": themes[-1], "themes": themes,
-            "limit": MAX_VERSES_PER_PATH, "verse_ids": verse_ids,
-        })
-        return await result.data()
+    return await read(build_query(themes), {
+        "root": themes[0], "leaf": themes[-1], "themes": themes,
+        "limit": MAX_VERSES_PER_PATH, "verse_ids": verse_ids,
+    })

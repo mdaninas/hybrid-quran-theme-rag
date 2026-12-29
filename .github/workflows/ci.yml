@@ -15,6 +15,7 @@ jobs:
           cache: pip
           cache-dependency-path: quranrag/requirements-dev.lock
       - run: python -m pip install -r quranrag/requirements-dev.lock
+      - run: python -m ruff check quranrag
       - run: python -m pytest -q
       - run: python quranrag/process/validate_data.py --output data-quality.json
       - run: python -m pip_audit --progress-spinner off

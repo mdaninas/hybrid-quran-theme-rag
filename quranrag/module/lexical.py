@@ -10,6 +10,9 @@ from module.catalog import source_catalog, verse_texts
 STOPWORDS = frozenset(
     "ada adalah agar akan apa atau bagi bagaimana dalam dan dari dengan di ini itu "
     "juga kepada ke oleh pada para saat sebagai seperti tentang untuk yang".split())
+QUESTION_WORDS = frozenset(
+    "al alquran apakah artinya arti ayat berapa jelaskan kata kapan makna mana maksud mengapa "
+    "menjelaskan menurut qur quran quraan siapa tema".split())
 PREFIX = re.compile(r"^(?:ber|ter|per|meng|mem|men|me|pe|ke|di|se)(?=\w{4})")
 SUFFIX = re.compile(r"(?<=\w{4})(?:kan|an|i)$")
 PARTICLE = re.compile(r"(?<=\w{4})(?:lah|kah|nya|mu|ku)$")
@@ -25,6 +28,14 @@ def stem(word):
 def tokens(text):
     words = re.findall(r"[^\W\d_]+", re.sub(r"['’`]", "", text.lower()))
     return {stem(word) for word in words if len(word) > 1 and word not in STOPWORDS}
+
+
+def keywords(question, limit=6):
+    """Topic words of a question, one per line, for when the LLM cannot rewrite it."""
+    words = re.findall(r"[^\W\d_]+", re.sub(r"['’`]", "", question.lower()))
+    skipped = STOPWORDS | QUESTION_WORDS
+    return "\n".join(list(dict.fromkeys(
+        word.upper() for word in words if len(word) > 2 and word not in skipped))[:limit])
 
 
 @lru_cache(maxsize=1)

@@ -1,0 +1,9 @@
+# Bugs and unused code only; layout stays up to the author. Notebooks are an archive.
+target-version = "py312"
+extend-exclude = ["*.ipynb"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B"]
+
+[lint.per-file-ignores]
+"quranrag/process/validate_data.py" = ["E402"]  # sys.path is set before the import

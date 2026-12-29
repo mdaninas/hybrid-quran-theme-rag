@@ -5,7 +5,7 @@ import { scrollBehavior } from "../motion";
 import { emptyEvidence, normalizeEvidence, readMessages, readStorage, saveEvidence, writeStorage } from "../session";
 import { useMediaQuery } from "../useMediaQuery";
 import Chat from "./Chat";
-import GraphBoundary from "./GraphBoundary";
+import ErrorBoundary from "./ErrorBoundary";
 import { CloseIcon, ExpandIcon, Logo, MenuIcon, PlusIcon } from "./Icons";
 import Sidebar from "./Sidebar";
 import ThemeMap from "./ThemeMap";
@@ -122,8 +122,8 @@ export default function Layout({ firstQuestion, profile, onLogout }) {
 
   const conversation = useMemo(() => ({ id: current.id, messages: current.messages }), [current]);
   const panel = narrow ? sheet : hasSources || busy;
-  const map = graphs.length ? <GraphBoundary><ThemeMap graphs={graphs} onSelectVerse={setSelectedVerseId} selectedVerseId={verseId}
-    tools={!narrow && <button aria-label={mapOpen ? "Kecilkan panel peta" : "Buka peta penuh"} onClick={(event) => { if (!mapOpen) openerRef.current = event.currentTarget; setExpanded(!mapOpen); }} type="button">{mapOpen ? <CloseIcon size={18} /> : <ExpandIcon size={18} />}</button>} /></GraphBoundary>
+  const map = graphs.length ? <ErrorBoundary message="Peta belum berhasil dimuat. Anda tetap dapat membaca jawaban dan tab Ayat."><ThemeMap graphs={graphs} onSelectVerse={setSelectedVerseId} selectedVerseId={verseId}
+    tools={!narrow && <button aria-label={mapOpen ? "Kecilkan panel peta" : "Buka peta penuh"} onClick={(event) => { if (!mapOpen) openerRef.current = event.currentTarget; setExpanded(!mapOpen); }} type="button">{mapOpen ? <CloseIcon size={18} /> : <ExpandIcon size={18} />}</button>} /></ErrorBoundary>
     : <p className="panel-wait">Peta belum tersedia untuk jawaban ini.</p>;
   const sidebar = <Sidebar busy={busy} conversations={conversations} currentId={current.id} onClose={menu ? closeOverlay : undefined} onDelete={remove} onLogout={onLogout} onNew={startNew}
     onOpen={(id) => { if (id === current.id) setMenuOpen(false); else show(conversations.find((item) => item.id === id)); }} profile={profile} />;

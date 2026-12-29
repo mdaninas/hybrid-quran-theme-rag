@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { normalizeEvidence } from "./session";
+import { normalizeEvidence, normalizeMessages } from "./session";
 
 it("filters corrupt nested graph data and normalizes optional source fields", () => {
   const result = normalizeEvidence({
@@ -14,4 +14,8 @@ it("filters corrupt nested graph data and normalizes optional source fields", ()
 it("removes repeated source IDs when restoring browser storage", () => {
   const source = { id_surah_ayat: "2:153", ayat_indonesia: "Fixture" };
   expect(normalizeEvidence({ sources: [source, source] }).sources).toHaveLength(1);
+});
+
+it("ignores corrupt saved messages", () => {
+  expect(normalizeMessages([null, { id: 12 }, { id: "x", text: "wrong role", role: "bad" }])).toEqual([]);
 });

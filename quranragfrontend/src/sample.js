@@ -13,7 +13,7 @@ export const SURAH_LENGTHS = [
 /** Themes under "Sabar", in the shape the answer sources use. */
 export const SAMPLE_GRAPHS = [
   sampleGraph("AKHLAK > AKHLAK MULIA > SABAR > SETIAP ADA KESULITAN AKAN DATANG KEMUDAHAN", ["94:5", "94:6"]),
-  sampleGraph("AKHLAK > AKHLAK MULIA > SABAR > PAHALA BUAT YANG SABAR", ["11:11", "13:22", "13:24", "16:96", "25:75", "28:54", "28:80", "33:35", "39:10", "76:12"]),
+  sampleGraph("AKHLAK > AKHLAK MULIA > SABAR > PAHALA BUAT YANG SABAR", ["11:11", "13:22", "13:24", "16:96", "23:111", "25:75", "28:54", "28:80", "33:35", "39:10", "76:12"]),
   sampleGraph("AKHLAK > AKHLAK MULIA > SABAR > RASULULLAH SAW DIPERINTAHKAN UNTUK BERSABAR", ["10:109", "11:49", "11:115", "16:127", "19:65", "30:60", "38:17", "40:55", "40:77", "50:39", "52:48", "68:48", "70:5", "74:7", "76:24"]),
   sampleGraph("AKHLAK > AKHLAK MULIA > SABAR > MENGINGATKAN ORANG LAIN UNTUK BERSABAR", ["90:17", "90:18", "103:2", "103:3"]),
   sampleGraph("AKHLAK > AKHLAK MULIA > SABAR > ALLAH AKAN MENOLONG ORANG YANG SABAR", ["2:153", "2:249", "8:46", "8:66"]),

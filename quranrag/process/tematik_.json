@@ -1261,9 +1261,11 @@
             { "surah": 24, "ayat": 28 },
             { "surah": 24, "ayat": 53 },
             { "surah": 33, "ayat": 2 },
-            { "surah": 48, "ayat": 57 },
+            { "surah": 48, "ayat": 11 },
+            { "surah": 57, "ayat": 10 },
             { "surah": 58, "ayat": 3 },
-            { "surah": 58, "ayat": 58 },
+            { "surah": 58, "ayat": 11 },
+            { "surah": 58, "ayat": 13 },
             { "surah": 59, "ayat": 18 },
             { "surah": 63, "ayat": 11 },
             { "surah": 64, "ayat": 8 }
@@ -6077,7 +6079,7 @@
                 { "surah": 13, "ayat": 22 },
                 { "surah": 13, "ayat": 24 },
                 { "surah": 16, "ayat": 96 },
-                { "surah": 23, "ayat": 161 },
+                { "surah": 23, "ayat": 111 },
                 { "surah": 25, "ayat": 75 },
                 { "surah": 28, "ayat": 54 },
                 { "surah": 28, "ayat": 80 },
@@ -6982,7 +6984,7 @@
             { "surah": 102, "ayat": 5 },
             { "surah": 102, "ayat": 7 },
             { "surah": 102, "ayat": 8 },
-            { "surah": 103, "ayat": 6 }
+            { "surah": 102, "ayat": 6 }
           ]
         }
       ],
@@ -11234,7 +11236,7 @@
             { "surah": 40, "ayat": 67 },
             { "surah": 43, "ayat": 3 },
             { "surah": 57, "ayat": 17 },
-            { "surah": 221, "ayat": 10 }
+            { "surah": 21, "ayat": 10 }
           ]
         },
         {
@@ -13575,7 +13577,7 @@
         },
         {
           "PROLOG PERTEMUAN DENGAN AYAHNYA": [
-            { "surah": 1, "ayat": 64 },
+            { "surah": 12, "ayat": 64 },
             { "surah": 12, "ayat": 63 },
             { "surah": 12, "ayat": 65 },
             { "surah": 12, "ayat": 66 },
@@ -15009,7 +15011,7 @@
                 { "surah": 8, "ayat": 11 },
                 { "surah": 8, "ayat": 65 },
                 { "surah": 8, "ayat": 66 },
-                { "surah": 8, "ayat": 128 }
+                { "surah": 8, "ayat": 12 }
               ]
             },
             {
@@ -16310,7 +16312,7 @@
             { "surah": 45, "ayat": 16 },
             { "surah": 46, "ayat": 10 },
             { "surah": 61, "ayat": 6 },
-            { "surah": 61, "ayat": 15 }
+            { "surah": 61, "ayat": 14 }
           ]
         },
         {

@@ -179,11 +179,25 @@ backstop if the server is silent.
 
 ## Dataset and ingestion
 
-The corpus has 114 surahs, 6,236 verses, and 2,809 theme paths. An audit found 8 theme
-references to verses that do not exist, and 44 ambiguous leaf theme names with different verse
-lists. See the [data quality report](data-quality.json). The runtime filters out invalid
-references and limits verses to the full path in the catalog. Replacement numbers are not
-guessed; fixing the source needs human review.
+The corpus has 114 surahs, 6,236 verses, and 2,809 theme paths. Every theme reference points to an
+existing verse, and 44 leaf theme names appear in several branches with different verse lists. See the
+[data quality report](data-quality.json). The runtime limits verses to the full path in the catalog.
+
+Eight references in the original dataset pointed to verses that do not exist. They were corrected in
+December 2026 in the dataset and in the live graph:
+
+| Original | Corrected | Basis |
+| --- | --- | --- |
+| 1:64 | 12:64 | Only gap in the sequence 12:63 to 12:92 |
+| 103:6 | 102:6 | Only gap in the sequence 102:1 to 102:8 |
+| 221:10 | 21:10 | Contains the word the theme is named after |
+| 23:161 | 23:111 | The verse in that surah about the reward for patience |
+| 61:15 | 61:14 | The other verse in that surah that mentions the Children of Israel |
+| 8:128 | 8:12 | Likely: continues 8:5 to 8:11 on support at Badr |
+| 48:57 | 48:11, 57:10 | Likely: two merged references with the closing phrase of the theme |
+| 58:58 | 58:11, 58:13 | Likely: same closing phrase |
+
+The rows marked "likely" fit their themes but were not checked against the dataset's original source.
 
 Offline validation, without `.env` or Neo4j:
 
@@ -192,8 +206,7 @@ python quranrag/process/validate_data.py --output output/data-quality.json
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File quranrag/process/ingest_neo4j_safe.ps1 -ValidateOnly
 ```
 
-Add `--strict` to the Python validator to exit with code 1 on anomalies. The current dataset
-fails strict mode because of the 8 references above.
+Add `--strict` to the Python validator to exit with code 1 on anomalies.
 
 To fill a **new, empty** database, use an account with write access and the Neo4j HTTP API on
 port 7474:

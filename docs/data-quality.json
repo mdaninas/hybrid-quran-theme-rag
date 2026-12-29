@@ -7,40 +7,7 @@
   "surah_count_mismatches": [],
   "missing_arabic": [],
   "missing_indonesian": [],
-  "missing_theme_references": [
-    {
-      "path": "AQIDAH > ALLAH > SIFAT-SIFAT ALLAH > MENGETAHI APA YANG MANUSIA KERJAKAN",
-      "reference": "48:57"
-    },
-    {
-      "path": "AQIDAH > ALLAH > SIFAT-SIFAT ALLAH > MENGETAHI APA YANG MANUSIA KERJAKAN",
-      "reference": "58:58"
-    },
-    {
-      "path": "AKHLAK > AKHLAK MULIA > SABAR > PAHALA SABAR > PAHALA BUAT YANG SABAR",
-      "reference": "23:161"
-    },
-    {
-      "path": "AKHLAK > AKHLAK TERCELA > LALAI > NASEHAT BUAT ORANG YANG LALAI",
-      "reference": "103:6"
-    },
-    {
-      "path": "ILMU > KEDUDUKAN ILMU > ALLAH MENINGGIKAN DERAJAT ORANG YANG MENUNTUT ILMU JIKA BERIMAN > PERINTAH/ANJURAN BERPIKIR (TA'QILUN)",
-      "reference": "221:10"
-    },
-    {
-      "path": "KISAH > NABI DAN RASUL > NABI YUSUF AS. > PROLOG PERTEMUAN DENGAN AYAHNYA",
-      "reference": "1:64"
-    },
-    {
-      "path": "KISAH > NABI DAN RASUL > NABI MUHAMMAD SAW > PERANG BADR > MOTIVASI DAN DUKUNGAN DARI ALLAH",
-      "reference": "8:128"
-    },
-    {
-      "path": "KISAH > KAUM > BANI ISRA'IL > KATA-KATA BANI ISRA'IL DALAM AL-QUR'AN",
-      "reference": "61:15"
-    }
-  ],
+  "missing_theme_references": [],
   "ambiguous_leaf_names": {
     "JIKA ALLAH BERTITAH JADI, MAKA JADILAH": [
       "AQIDAH > ALLAH > ALLAH SEBAGAI PENCIPTA > JIKA ALLAH BERTITAH JADI, MAKA JADILAH",

@@ -100,10 +100,9 @@ def test_catalog_keeps_identical_leaf_names_separate():
     assert index_theme_paths(data) == {("A", "SAMA"): {"2:153"}, ("B", "SAMA"): {"3:1"}}
 
 
-def test_catalog_excludes_known_invalid_references():
-    from module.catalog import source_catalog
-    all_ids = set().union(*source_catalog().values())
-    assert not all_ids & {"1:64", "103:6", "221:10", "23:161", "48:57", "58:58", "61:15", "8:128"}
+def test_every_dataset_reference_is_an_existing_verse():
+    from process.validate_data import audit
+    assert audit()["missing_theme_references"] == []
 
 
 def test_unknown_path_never_queries_database(monkeypatch):
